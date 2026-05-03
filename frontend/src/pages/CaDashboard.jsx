@@ -4,7 +4,7 @@ import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "../components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "../components/ui/dialog";
 import { toast } from "sonner";
 import { BadgeCheck, Clock, XCircle, FileText } from "lucide-react";
 
@@ -113,7 +113,10 @@ export default function CaDashboard() {
 
       <Dialog open={!!selected} onOpenChange={(v) => !v && setSelected(null)}>
         <DialogContent className="max-w-2xl" data-testid="ca-review-dialog">
-          <DialogHeader><DialogTitle>{selected?.org_name}</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>{selected?.org_name}</DialogTitle>
+            <DialogDescription>Review this NGO's profile and uploaded documents, then approve or reject verification.</DialogDescription>
+          </DialogHeader>
           {selected && (
             <div className="space-y-4 text-sm">
               <div className="grid grid-cols-2 gap-3">

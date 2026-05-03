@@ -8,7 +8,7 @@ import { Textarea } from "../components/ui/textarea";
 import { Badge } from "../components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "../components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from "../components/ui/dialog";
 import { toast } from "sonner";
 import { BadgeCheck, Clock, XCircle, Plus } from "lucide-react";
 
@@ -113,7 +113,10 @@ export default function NgoDashboard() {
                 <Button className="bg-[#D97757] hover:bg-[#C26649] text-white" data-testid="ngo-new-project-btn"><Plus className="w-4 h-4 mr-1" /> New Project</Button>
               </DialogTrigger>
               <DialogContent className="max-w-2xl">
-                <DialogHeader><DialogTitle>List a new CSR project</DialogTitle></DialogHeader>
+                <DialogHeader>
+                  <DialogTitle>List a new CSR project</DialogTitle>
+                  <DialogDescription>Provide details about your project. Once published, verified companies can express interest.</DialogDescription>
+                </DialogHeader>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="md:col-span-2"><Label>Title *</Label><Input value={newProject.title} onChange={(e) => setNewProject({ ...newProject, title: e.target.value })} data-testid="np-title-input" /></div>
                   <div className="md:col-span-2"><Label>Description *</Label><Textarea rows={4} value={newProject.description} onChange={(e) => setNewProject({ ...newProject, description: e.target.value })} data-testid="np-desc-input" /></div>

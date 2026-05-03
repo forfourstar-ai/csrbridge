@@ -7,7 +7,7 @@ import { Badge } from "../components/ui/badge";
 import { Textarea } from "../components/ui/textarea";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "../components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "../components/ui/dialog";
 import { toast } from "sonner";
 import { BadgeCheck, MapPin, Clock, Target, ArrowLeft, HeartHandshake } from "lucide-react";
 
@@ -129,6 +129,7 @@ export default function ProjectDetail() {
         <DialogContent data-testid="interest-dialog">
           <DialogHeader>
             <DialogTitle>Express Interest — {p.title}</DialogTitle>
+            <DialogDescription>Pledge an amount and send a message to {p.ngo_name}. They will be notified immediately.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div>

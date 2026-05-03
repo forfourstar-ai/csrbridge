@@ -581,6 +581,7 @@ async def seed_demo():
         {"email": "admin@csrbridge.in", "password": "Admin@12345", "name": "Platform Admin", "role": "ca", "organization": "CSR Bridge Admin"},
         {"email": "company@demo.in", "password": "Demo@12345", "name": "Priya Sharma", "role": "company", "organization": "TataBright Industries Ltd."},
         {"email": "ngo@demo.in", "password": "Demo@12345", "name": "Ravi Kumar", "role": "ngo", "organization": "GRAM Association"},
+        {"email": "ngo2@demo.in", "password": "Demo@12345", "name": "Meera Nair", "role": "ngo", "organization": "Disha Trust"},
         {"email": "ca@demo.in", "password": "Demo@12345", "name": "CA Anjali Mehta", "role": "ca", "organization": "Mehta & Associates"},
     ]
     id_map = {}
@@ -628,6 +629,45 @@ async def seed_demo():
         "created_at": now,
     }
     await db.ngo_profiles.update_one({"user_id": ngo_uid}, {"$set": gram_profile}, upsert=True)
+
+    # Second NGO — pending verification so CA queue & 'Verified-only' filter are demoable
+    ngo2_uid = id_map.get("ngo2@demo.in")
+    if ngo2_uid:
+        disha_profile = {
+            "user_id": ngo2_uid,
+            "org_name": "Disha Trust",
+            "registration_number": "DL/2021/0098765",
+            "about": "Disha Trust is a newly-formed youth-led NGO focused on digital literacy and employability for first-generation learners in Delhi-NCR.",
+            "website": "https://disha.example.org",
+            "address": "Okhla Phase II, New Delhi, 110020",
+            "bank_account_name": "Disha Trust",
+            "bank_account_number": "XXXXXX7890",
+            "bank_ifsc": "ICIC0000891",
+            "csr_eligibility_proof": "12A applied; 80G under review.",
+            "past_work": "Ran 2 digital literacy camps for 180 youth in 2024; pilot phase.",
+            "verification_status": "pending",
+            "verification_notes": "",
+            "verified_by": None,
+            "created_at": now,
+        }
+        await db.ngo_profiles.update_one({"user_id": ngo2_uid}, {"$set": disha_profile}, upsert=True)
+        # Also list one project from the unverified NGO so 'Verified-only' filter is visibly useful
+        if not await db.projects.find_one({"ngo_user_id": ngo2_uid}):
+            await db.projects.insert_one({
+                "id": str(uuid.uuid4()),
+                "ngo_user_id": ngo2_uid,
+                "ngo_name": "Disha Trust",
+                "title": "Digital Skills Bootcamps for Delhi Youth",
+                "description": "Four 12-week bootcamps training 400 first-generation learners in web, data and digital-marketing skills, with employer placement partnerships.",
+                "category": "Livelihood",
+                "location": "Delhi",
+                "funding_required": 1800000,
+                "timeline_months": 9,
+                "impact_metric": "400 youth trained; 70% placement target",
+                "image_url": "https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=1200&q=80",
+                "status": "active",
+                "created_at": now,
+            })
 
     # Keep ngo_name on existing projects in sync
     await db.projects.update_many({"ngo_user_id": ngo_uid}, {"$set": {"ngo_name": "GRAM Association"}})
