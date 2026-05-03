@@ -1,0 +1,128 @@
+{
+  "theme": "light",
+  "archetype": "Archetype 1: Organic & Earthy (Professional Corporate Variant)",
+  "rationale": "The platform connects corporate finance (Companies & CAs) with social impact (NGOs). It requires the trust, clarity, and authority of a financial dashboard (Swiss grid layouts) combined with the warmth, growth, and optimism of social impact (Organic & Earthy palette).",
+  "colors": {
+    "background": "#F9F9F7",
+    "surface": "#FFFFFF",
+    "primary": "#2B4C3B",
+    "primary_hover": "#1E362A",
+    "secondary": "#D97757",
+    "secondary_hover": "#C26649",
+    "accent": "#8FB9A8",
+    "text": {
+      "headline": "#1A231E",
+      "body": "#4A5550",
+      "muted": "#718096"
+    },
+    "status": {
+      "success": "#1F7A54",
+      "success_bg": "#E8F3EE",
+      "warning": "#F59E0B",
+      "warning_bg": "#FEF3C7",
+      "error": "#DC2626",
+      "error_bg": "#FEE2E2",
+      "info": "#3B82F6",
+      "info_bg": "#EFF6FF"
+    },
+    "border": "#E2E8F0"
+  },
+  "typography": {
+    "fonts": {
+      "heading": "'Outfit', sans-serif",
+      "body": "'IBM Plex Sans', sans-serif"
+    },
+    "scale": {
+      "h1": "text-4xl sm:text-5xl lg:text-6xl tracking-tight font-bold text-[#1A231E]",
+      "h2": "text-2xl sm:text-3xl lg:text-4xl tracking-tight font-semibold text-[#1A231E]",
+      "h3": "text-xl sm:text-2xl font-semibold text-[#1A231E]",
+      "h4": "text-lg sm:text-xl font-medium text-[#1A231E]",
+      "body": "text-base text-[#4A5550] leading-relaxed",
+      "small": "text-sm text-[#718096]",
+      "overline": "text-xs font-semibold uppercase tracking-[0.2em] text-[#8FB9A8]"
+    }
+  },
+  "spacing_and_layout": {
+    "philosophy": "Generous Spacing (p-8, p-12) for marketing pages to let content breathe. Tight, dense spacing (p-4, p-6) for CA/Company dashboards to maximize data density.",
+    "marketing_grid": "Tetris grid: grid-cols-1 md:grid-cols-12 gap-8. Asymmetrical spans (col-span-8 and col-span-4).",
+    "dashboard_grid": "Control Room grid: grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6. Direct children only. Use h-full to align bottom edges.",
+    "border_radius": "rounded-lg (8px) for cards, rounded-md (6px) for inner elements like buttons and inputs.",
+    "alignment": "Left-align dense text and data. Center-align only for hero headlines or empty states."
+  },
+  "surface_strategies": {
+    "navigation": "Crystal Glass: bg-white/70 backdrop-blur-xl border-b border-black/5 shadow-sm. Keeps context while scrolling over hero.",
+    "marketing_cards": "Flat background (bg-white), 1px subtle border (border-[#E2E8F0]), with ambient shadow-sm on hover.",
+    "dashboard_widgets": "Neumorphic/Grid hybrid: bg-white, 1px border-[#E2E8F0], no default shadow. Hover adds -translate-y-[2px] and shadow-md.",
+    "document_vault": "Grid Borders: table-like collapse structure to resemble strict compliance files."
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-[#2B4C3B] text-white hover:bg-[#1E362A] transition-colors rounded-md px-6 py-2.5 font-medium",
+      "secondary": "bg-[#D97757] text-white hover:bg-[#C26649] transition-colors rounded-md px-6 py-2.5 font-medium",
+      "outline": "border-2 border-[#2B4C3B] text-[#2B4C3B] hover:bg-[#F9F9F7] rounded-md px-6 py-2.5 font-medium",
+      "ghost": "text-[#4A5550] hover:text-[#1A231E] hover:bg-[#F9F9F7] px-4 py-2 rounded-md"
+    },
+    "inputs": "bg-white border border-[#E2E8F0] rounded-md focus:ring-2 focus:ring-[#8FB9A8] focus:border-[#2B4C3B] text-[#1A231E]",
+    "badges": "px-2.5 py-0.5 rounded-full text-xs font-medium",
+    "data_testid": "MANDATORY on all interactive elements. Example: data-testid='ngo-submit-project-btn'."
+  },
+  "icons": {
+    "library": "lucide-react",
+    "style": "Clean, stroke-based, functional."
+  },
+  "motion": {
+    "hover": "transition-all duration-200 ease-in-out",
+    "entrance": "Staggered fade-up for dashboard lists and marketplace cards.",
+    "accessibility": "Respect prefers-reduced-motion."
+  },
+  "media": {
+    "hero": {
+      "url": "https://images.unsplash.com/photo-1542323228-002ac256e7b8?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxODd8MHwxfHNlYXJjaHwzfHxjb3Jwb3JhdGUlMjB0ZWFtJTIwdm9sdW50ZWVyaW5nfGVufDB8fHx8MTc3Nzc2OTA0MHww&ixlib=rb-4.1.0&q=85",
+      "alt": "Corporate team volunteering - connecting business to impact",
+      "overlay": "bg-white/40 backdrop-blur-sm (if text is placed directly over it, use a dark gradient overlay instead: bg-gradient-to-r from-black/60 to-transparent for white text)"
+    },
+    "ngo_projects": [
+      {
+        "url": "https://images.unsplash.com/photo-1701922452163-895d70209917?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA4Mzl8MHwxfHNlYXJjaHwxfHxzY2hvb2wlMjBidWlsZGluZyUyMHJ1cmFsJTIwaW5kaWF8ZW58MHx8fHwxNzc3NzY5MDQwfDA&ixlib=rb-4.1.0&q=85",
+        "alt": "Rural school building project"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1735015716346-6ca297c0f107?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA4Mzl8MHwxfHNlYXJjaHwzfHxzY2hvb2wlMjBidWlsZGluZyUyMHJ1cmFsJTIwaW5kaWF8ZW58MHx8fHwxNzc3NzY5MDQwfDA&ixlib=rb-4.1.0&q=85",
+        "alt": "Community building project"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1560220604-1985ebfe28b1?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxODd8MHwxfHNlYXJjaHwyfHxjb3Jwb3JhdGUlMjB0ZWFtJTIwdm9sdW50ZWVyaW5nfGVufDB8fHx8MTc3Nzc2OTA0MHww&ixlib=rb-4.1.0&q=85",
+        "alt": "Volunteers distributing resources"
+      }
+    ],
+    "ca_dashboard_bg": {
+      "url": "https://images.unsplash.com/photo-1761914410572-02614b575847?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NjV8MHwxfHNlYXJjaHwxfHxmaW5hbmNpYWwlMjBkb2N1bWVudHMlMjBjaGFydHMlMjBkZXNrfGVufDB8fHx8MTc3Nzc2OTA0NXww&ixlib=rb-4.1.0&q=85",
+      "alt": "Financial documents and audit charts"
+    },
+    "avatars": [
+      {
+        "url": "https://images.pexels.com/photos/37148308/pexels-photo-37148308.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "alt": "Professional Chartered Accountant Avatar"
+      }
+    ],
+    "company_logos": [
+      {
+        "url": "https://images.pexels.com/photos/9973155/pexels-photo-9973155.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "alt": "Sponsor Company Logo"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1762330918491-f4288a62adb8?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NTN8MHwxfHNlYXJjaHwzfHxjb21wYW55JTIwbG9nbyUyMHNwb25zb3J8ZW58MHx8fHwxNzc3NzY5MDQwfDA&ixlib=rb-4.1.0&q=85",
+        "alt": "Partner NGO Logo"
+      }
+    ]
+  },
+  "instructions_to_main_agent": [
+    "Use ONLY pure HTML/Tailwind for the landing page layouts (use Shadcn purely for inputs/forms if needed). Create asymmetrical, overlapping sections.",
+    "For the 3 dashboards (Company, NGO, CA), use strict Shadcn UI components but heavily customize the colors to match this 'Organic & Earthy' palette.",
+    "NEVER use Inter, Roboto, or generic Sans fonts. Use 'Outfit' for headings and 'IBM Plex Sans' for body. Provide fallback to sans-serif.",
+    "Every single button, tab, and input MUST have a role-based data-testid attribute.",
+    "Ensure minimum 4.5:1 contrast ratio. If placing text over the hero image, use a gradient overlay.",
+    "Never use placeholder image domains. STRICTLY use the URLs provided in the media section of this JSON.",
+    "In the dashboards, avoid making everything a card with a shadow. Use flat surfaces with 1px borders for a clean, compliance-driven look."
+  ]
+}
