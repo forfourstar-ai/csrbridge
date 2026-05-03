@@ -8,6 +8,9 @@ import os
 import uuid
 import logging
 import asyncio
+import hmac
+import hashlib
+import io
 import requests
 from datetime import datetime, timezone, timedelta
 from typing import List, Optional, Literal
@@ -16,10 +19,23 @@ import bcrypt
 import jwt
 from bson import ObjectId
 from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Depends, UploadFile, File, Form, Header, Query
-from fastapi.responses import Response as FastResponse
+from fastapi.responses import Response as FastResponse, StreamingResponse
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field, EmailStr
+
+try:
+    import razorpay
+except Exception:
+    razorpay = None
+try:
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import cm
+    from reportlab.lib import colors
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
+except Exception:
+    SimpleDocTemplate = None
 
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 
@@ -104,6 +120,21 @@ class CompanyCsrProfileIn(BaseModel):
     net_profit_y2: float
     net_profit_y3: float  # most recent
     fiscal_year: str = "2025-26"  # e.g. "2025-26"
+
+class PayOrderIn(BaseModel):
+    interest_id: str
+
+class PayVerifyIn(BaseModel):
+    interest_id: str
+    razorpay_order_id: Optional[str] = None
+    razorpay_payment_id: Optional[str] = None
+    razorpay_signature: Optional[str] = None
+
+class ImpactUpdateIn(BaseModel):
+    project_id: str
+    title: str
+    body: str
+    image_url: Optional[str] = ""
 
 # ---------- Auth helpers ----------
 def hash_password(p: str) -> str:
@@ -589,6 +620,88 @@ async def delete_file(file_id: str, user: dict = Depends(get_current_user)):
 async def ca_ngo_files(ngo_user_id: str, user: dict = Depends(require_role("ca"))):
     return await db.files.find({"owner_user_id": ngo_user_id, "is_deleted": False}, {"_id": 0}).sort("created_at", -1).to_list(200)
 
+# ---------- Schedule VII (Companies Act 2013) ----------
+SCHEDULE_VII = [
+    {"id": "sch7-i",    "title": "Eradicating hunger, poverty & malnutrition; promoting healthcare & sanitation; safe drinking water", "keywords": ["hunger", "poverty", "malnutrition", "nutrition", "healthcare", "health", "sanitation", "hygiene", "water", "drinking water", "toilets", "clinic", "maternal", "immunisation", "immunization"]},
+    {"id": "sch7-ii",   "title": "Promoting education (incl. special & employment-enhancing vocational skills) & livelihood for differently-abled", "keywords": ["education", "school", "classroom", "student", "teacher", "literacy", "scholarship", "vocational", "skill", "training", "learning", "stem", "digital literacy", "legislators"]},
+    {"id": "sch7-iii",  "title": "Promoting gender equality, empowering women, old-age homes, reducing inequalities", "keywords": ["women", "woman", "gender", "equality", "shg", "self-help group", "girls", "maternal", "widow", "old-age", "elder"]},
+    {"id": "sch7-iv",   "title": "Ensuring environmental sustainability, conservation, animal welfare & agroforestry", "keywords": ["environment", "ecology", "reforest", "tree", "forest", "water body", "pond", "spring", "rainwater", "agriculture", "solar", "renewable", "climate", "biodiversity", "plastic", "mangrove", "agroforestry"]},
+    {"id": "sch7-v",    "title": "Protection of national heritage, art & culture, traditional handicrafts", "keywords": ["heritage", "culture", "art", "museum", "handicraft", "monument", "tradition"]},
+    {"id": "sch7-vi",   "title": "Benefit of armed forces veterans, war widows & their dependents", "keywords": ["veteran", "war widow", "armed forces", "soldier"]},
+    {"id": "sch7-vii",  "title": "Training to promote rural, nationally recognised, paralympic or Olympic sports", "keywords": ["sport", "athletics", "olympic", "paralympic", "rural sport"]},
+    {"id": "sch7-viii", "title": "Contributions to PM National Relief Fund / other funds set up by central government", "keywords": ["pm national relief", "relief fund", "central government"]},
+    {"id": "sch7-ix",   "title": "Incubators funded by central/state/PSU & R&D in science/technology/medicine", "keywords": ["incubator", "research", "r&d", "science", "technology", "innovation", "publication", "journal", "fellowship", "compendium"]},
+    {"id": "sch7-x",    "title": "Rural development projects", "keywords": ["rural", "village", "tribal", "farmer", "panchayat"]},
+    {"id": "sch7-xi",   "title": "Slum area development", "keywords": ["slum", "urban poor"]},
+    {"id": "sch7-xii",  "title": "Disaster management, relief, rehabilitation & reconstruction", "keywords": ["disaster", "flood", "earthquake", "relief", "rehabilitation", "pandemic"]},
+    {"id": "sch7-xiii", "title": "Public finance, fiscal literacy & governance awareness (education adjunct)", "keywords": ["fiscal", "tax", "gst", "public finance", "governance", "legislator", "policy", "msme"]},
+]
+
+def rule_based_schedule7_match(project: dict) -> dict:
+    text = f"{project.get('title','')} {project.get('description','')} {project.get('category','')} {project.get('impact_metric','')}".lower()
+    best = None
+    best_score = 0
+    matched = []
+    for cat in SCHEDULE_VII:
+        hits = [kw for kw in cat["keywords"] if kw in text]
+        if len(hits) > best_score:
+            best_score = len(hits)
+            best = cat
+            matched = hits
+    if best is None or best_score == 0:
+        return {"eligible": False, "confidence": 0.0, "category_id": None, "category_title": None, "matched_keywords": [], "method": "rule"}
+    confidence = min(1.0, 0.4 + 0.15 * best_score)  # 0.55 for 1 hit, capped at 1.0
+    return {
+        "eligible": True,
+        "confidence": round(confidence, 2),
+        "category_id": best["id"],
+        "category_title": best["title"],
+        "matched_keywords": matched[:8],
+        "method": "rule",
+    }
+
+# ---------- Razorpay (mock-aware) ----------
+RAZORPAY_KEY_ID = os.environ.get("RAZORPAY_KEY_ID", "")
+RAZORPAY_KEY_SECRET = os.environ.get("RAZORPAY_KEY_SECRET", "")
+RAZORPAY_ENABLED = bool(RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET and razorpay is not None)
+_rz_client = razorpay.Client(auth=(RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET)) if RAZORPAY_ENABLED else None
+
+# ---------- SendGrid (env-gated) ----------
+def send_email(to_email: str, subject: str, html: str):
+    """Env-gated SendGrid sender. No-op if SENDGRID_API_KEY is not set."""
+    api_key = os.environ.get("SENDGRID_API_KEY", "")
+    from_email = os.environ.get("SENDGRID_FROM_EMAIL", "alerts@csrbridge.in")
+    if not api_key:
+        logger.info(f"[email-mock] to={to_email} subject={subject!r} (SENDGRID_API_KEY not set)")
+        return False
+    try:
+        from sendgrid import SendGridAPIClient
+        from sendgrid.helpers.mail import Mail
+        msg = Mail(from_email=from_email, to_emails=to_email, subject=subject, html_content=html)
+        SendGridAPIClient(api_key).send(msg)
+        return True
+    except Exception as e:
+        logger.error(f"SendGrid error: {e}")
+        return False
+
+async def create_notification(user_id: str, title: str, body: str, link: str = "", email: bool = True, email_subject: str = None, email_html: str = None):
+    doc = {
+        "id": str(uuid.uuid4()),
+        "user_id": user_id,
+        "title": title,
+        "body": body,
+        "link": link,
+        "read": False,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.notifications.insert_one(doc)
+    if email:
+        user = await db.users.find_one({"_id": ObjectId(user_id)})
+        if user:
+            send_email(user["email"], email_subject or title, email_html or f"<p>{body}</p>")
+    doc.pop("_id", None)
+    return doc
+
 # ---------- Root ----------
 @api.get("/")
 async def root():
@@ -615,6 +728,280 @@ async def public_featured_ngos(limit: int = 20):
             "tag": tag,
         })
     return out
+
+# ---------- Payments (Razorpay, mock-aware) ----------
+@api.get("/payments/config")
+async def payments_config():
+    return {"enabled": RAZORPAY_ENABLED, "key_id": RAZORPAY_KEY_ID if RAZORPAY_ENABLED else "", "mock_mode": not RAZORPAY_ENABLED}
+
+@api.post("/payments/create-order")
+async def payments_create_order(body: PayOrderIn, user: dict = Depends(require_role("company"))):
+    interest = await db.interests.find_one({"id": body.interest_id, "company_user_id": str(user["_id"])})
+    if not interest:
+        raise HTTPException(status_code=404, detail="Interest not found")
+    amount = int(round((interest.get("pledge_amount") or 0) * 100))
+    if amount <= 0:
+        raise HTTPException(status_code=400, detail="Pledge amount is zero — edit the interest first")
+    receipt = f"csrb-{body.interest_id[:8]}"
+    if RAZORPAY_ENABLED:
+        order = _rz_client.order.create({"amount": amount, "currency": "INR", "receipt": receipt, "payment_capture": 1})
+        order_id = order["id"]
+        await db.interests.update_one({"id": body.interest_id}, {"$set": {"razorpay_order_id": order_id, "payment_status": "created", "payment_mode": "razorpay"}})
+        return {"order_id": order_id, "amount": amount, "currency": "INR", "key_id": RAZORPAY_KEY_ID, "mock": False}
+    order_id = f"order_MOCK_{uuid.uuid4().hex[:18]}"
+    await db.interests.update_one({"id": body.interest_id}, {"$set": {"razorpay_order_id": order_id, "payment_status": "created", "payment_mode": "mock"}})
+    return {"order_id": order_id, "amount": amount, "currency": "INR", "key_id": "", "mock": True}
+
+@api.post("/payments/verify")
+async def payments_verify(body: PayVerifyIn, user: dict = Depends(require_role("company"))):
+    interest = await db.interests.find_one({"id": body.interest_id, "company_user_id": str(user["_id"])})
+    if not interest:
+        raise HTTPException(status_code=404, detail="Interest not found")
+    if RAZORPAY_ENABLED and interest.get("payment_mode") == "razorpay":
+        if not (body.razorpay_order_id and body.razorpay_payment_id and body.razorpay_signature):
+            raise HTTPException(status_code=400, detail="Missing Razorpay signature fields")
+        try:
+            _rz_client.utility.verify_payment_signature({
+                "razorpay_order_id": body.razorpay_order_id,
+                "razorpay_payment_id": body.razorpay_payment_id,
+                "razorpay_signature": body.razorpay_signature,
+            })
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid payment signature")
+        mode = "razorpay"
+    else:
+        mode = "mock"
+    payment_id = body.razorpay_payment_id or f"pay_MOCK_{uuid.uuid4().hex[:18]}"
+    now = datetime.now(timezone.utc).isoformat()
+    await db.interests.update_one(
+        {"id": body.interest_id},
+        {"$set": {"razorpay_payment_id": payment_id, "payment_status": "paid", "status": "funded", "paid_at": now, "payment_mode": mode}},
+    )
+    await create_notification(
+        interest["ngo_user_id"],
+        f"{interest['company_name']} funded your project",
+        f"{interest['company_name']} has paid Rs. {(interest.get('pledge_amount') or 0):,.0f} toward '{interest['project_title']}'.",
+        link=f"/projects/{interest['project_id']}",
+        email_subject=f"Payment received - {interest['project_title']}",
+        email_html=f"<h2>Payment received</h2><p><strong>{interest['company_name']}</strong> has funded your project <em>{interest['project_title']}</em> with <strong>Rs. {(interest.get('pledge_amount') or 0):,.0f}</strong>.</p><p>Log in to your CSR Bridge dashboard to post impact updates.</p>",
+    )
+    return {"ok": True, "payment_id": payment_id, "mode": mode}
+
+# ---------- Schedule VII eligibility (hybrid) ----------
+@api.get("/schedule7/categories")
+async def schedule7_categories():
+    return SCHEDULE_VII
+
+@api.get("/schedule7/check/{project_id}")
+async def schedule7_check(project_id: str, ai: bool = False):
+    project = await db.projects.find_one({"id": project_id}, {"_id": 0})
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    rule = rule_based_schedule7_match(project)
+    if rule["confidence"] >= 0.6 and not ai:
+        return rule
+    try:
+        cat_lines = "\n".join([f"- {c['id']} : {c['title']}" for c in SCHEDULE_VII])
+        prompt = (
+            f"Classify this CSR project under Companies Act 2013 Schedule VII categories. "
+            f"Project: title='{project['title']}' | category='{project.get('category')}' | description='{project.get('description','')[:500]}'. "
+            f"Categories:\n{cat_lines}\n"
+            f"Return ONLY JSON: {{\"eligible\":true|false, \"category_id\":\"sch7-x\", \"confidence\":0.0-1.0, \"rationale\":\"short reason\"}}."
+        )
+        chat = LlmChat(
+            api_key=EMERGENT_LLM_KEY,
+            session_id=f"sch7-{project_id}",
+            system_message="You are a CSR compliance expert. Respond with valid JSON only.",
+        ).with_model("anthropic", "claude-sonnet-4-5-20250929")
+        resp = await chat.send_message(UserMessage(text=prompt))
+        import json, re
+        m = re.search(r"\{.*\}", resp, re.DOTALL)
+        parsed = json.loads(m.group(0)) if m else {}
+        cid = parsed.get("category_id")
+        title = next((c["title"] for c in SCHEDULE_VII if c["id"] == cid), None)
+        return {
+            "eligible": bool(parsed.get("eligible", rule["eligible"])),
+            "confidence": float(parsed.get("confidence", rule["confidence"])),
+            "category_id": cid or rule["category_id"],
+            "category_title": title or rule["category_title"],
+            "rationale": parsed.get("rationale", ""),
+            "matched_keywords": rule["matched_keywords"],
+            "method": "ai" if cid else "rule+ai-fallback",
+        }
+    except Exception as e:
+        logger.error(f"Schedule7 AI failed: {e}")
+        return rule
+
+# ---------- Impact Updates ----------
+@api.post("/projects/{project_id}/updates")
+async def post_impact_update(project_id: str, body: ImpactUpdateIn, user: dict = Depends(require_role("ngo"))):
+    project = await db.projects.find_one({"id": project_id})
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    if project["ngo_user_id"] != str(user["_id"]):
+        raise HTTPException(status_code=403, detail="Only the owning NGO can post updates")
+    uid = str(uuid.uuid4())
+    doc = {
+        "id": uid,
+        "project_id": project_id,
+        "project_title": project["title"],
+        "ngo_user_id": str(user["_id"]),
+        "ngo_name": project.get("ngo_name", ""),
+        "title": body.title,
+        "body": body.body,
+        "image_url": body.image_url or "",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.impact_updates.insert_one(doc)
+    interested = await db.interests.find({"project_id": project_id}, {"company_user_id": 1, "_id": 0}).to_list(1000)
+    seen = set()
+    for it in interested:
+        cid = it["company_user_id"]
+        if cid in seen:
+            continue
+        seen.add(cid)
+        await create_notification(
+            cid,
+            f"New impact update: {body.title}",
+            f"{doc['ngo_name']} posted a new update on '{project['title']}'.",
+            link=f"/projects/{project_id}",
+            email_subject=f"Impact update - {project['title']}",
+            email_html=f"<h2>{body.title}</h2><p>{body.body}</p><p><em>- {doc['ngo_name']}</em></p>",
+        )
+    doc.pop("_id", None)
+    return doc
+
+@api.get("/projects/{project_id}/updates")
+async def list_impact_updates(project_id: str):
+    return await db.impact_updates.find({"project_id": project_id}, {"_id": 0}).sort("created_at", -1).to_list(100)
+
+# ---------- Notifications ----------
+@api.get("/notifications")
+async def list_notifications(user: dict = Depends(get_current_user)):
+    uid = str(user["_id"])
+    items = await db.notifications.find({"user_id": uid}, {"_id": 0}).sort("created_at", -1).to_list(50)
+    unread = sum(1 for n in items if not n.get("read"))
+    return {"unread": unread, "items": items}
+
+@api.post("/notifications/{nid}/read")
+async def mark_notification_read(nid: str, user: dict = Depends(get_current_user)):
+    await db.notifications.update_one({"id": nid, "user_id": str(user["_id"])}, {"$set": {"read": True}})
+    return {"ok": True}
+
+@api.post("/notifications/read-all")
+async def mark_all_read(user: dict = Depends(get_current_user)):
+    await db.notifications.update_many({"user_id": str(user["_id"])}, {"$set": {"read": True}})
+    return {"ok": True}
+
+# ---------- Section 135 PDF ----------
+def _inr_pdf(n):
+    try:
+        n = float(n or 0)
+    except Exception:
+        n = 0
+    if n >= 10000000: return f"Rs. {n/10000000:.2f} Cr"
+    if n >= 100000: return f"Rs. {n/100000:.1f} Lakh"
+    return f"Rs. {n:,.0f}"
+
+@api.get("/reports/section135/pdf")
+async def section135_pdf(user: dict = Depends(require_role("company"))):
+    if SimpleDocTemplate is None:
+        raise HTTPException(status_code=503, detail="PDF library unavailable")
+    uid = str(user["_id"])
+    profile = await db.company_csr_profiles.find_one({"user_id": uid}, {"_id": 0})
+    interests = await db.interests.find({"company_user_id": uid}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    total_pledged = sum(i.get("pledge_amount") or 0 for i in interests)
+    total_paid = sum((i.get("pledge_amount") or 0) for i in interests if i.get("payment_status") == "paid")
+    avg = 0.0
+    mandated = 0.0
+    if profile:
+        avg = (profile["net_profit_y1"] + profile["net_profit_y2"] + profile["net_profit_y3"]) / 3
+        mandated = avg * 0.02
+
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=1.8*cm, rightMargin=1.8*cm, topMargin=1.8*cm, bottomMargin=1.8*cm)
+    styles = getSampleStyleSheet()
+    title_st = ParagraphStyle("t", parent=styles["Title"], textColor=colors.HexColor("#1A231E"), fontSize=22, spaceAfter=4)
+    sub_st = ParagraphStyle("s", parent=styles["Normal"], textColor=colors.HexColor("#8FB9A8"), fontSize=9, spaceAfter=14)
+    h2_st = ParagraphStyle("h2", parent=styles["Heading2"], textColor=colors.HexColor("#2B4C3B"), fontSize=14, spaceBefore=14, spaceAfter=8)
+    body_st = ParagraphStyle("b", parent=styles["Normal"], textColor=colors.HexColor("#4A5550"), fontSize=10, leading=14, spaceAfter=6)
+    small_st = ParagraphStyle("sm", parent=styles["Normal"], textColor=colors.HexColor("#718096"), fontSize=8, leading=10)
+
+    story = []
+    story.append(Paragraph("CSR Section 135 Board Report", title_st))
+    story.append(Paragraph(f"{user.get('organization') or user['name']} &nbsp;·&nbsp; FY {(profile or {}).get('fiscal_year','-')} &nbsp;·&nbsp; Generated {datetime.now(timezone.utc).strftime('%d %b %Y')}", sub_st))
+
+    story.append(Paragraph("Mandate (Companies Act 2013, Section 135)", h2_st))
+    mandate_data = [
+        ["3-yr avg net profit", _inr_pdf(avg)],
+        ["Mandated CSR (2%)", _inr_pdf(mandated)],
+        ["Pledged via CSR Bridge", _inr_pdf(total_pledged)],
+        ["Paid / disbursed", _inr_pdf(total_paid)],
+        ["Unspent vs mandate", _inr_pdf(max(0, mandated - total_pledged))],
+    ]
+    t = Table(mandate_data, colWidths=[7*cm, 8*cm])
+    t.setStyle(TableStyle([
+        ("FONTSIZE", (0,0), (-1,-1), 10),
+        ("TEXTCOLOR", (0,0), (0,-1), colors.HexColor("#4A5550")),
+        ("TEXTCOLOR", (1,0), (1,-1), colors.HexColor("#1A231E")),
+        ("FONTNAME", (1,0), (1,-1), "Helvetica-Bold"),
+        ("ROWBACKGROUNDS", (0,0), (-1,-1), [colors.HexColor("#F9F9F7"), colors.white]),
+        ("BOTTOMPADDING", (0,0), (-1,-1), 8),
+        ("TOPPADDING", (0,0), (-1,-1), 8),
+    ]))
+    story.append(t)
+
+    story.append(Paragraph("Pledged projects (Schedule VII breakdown)", h2_st))
+    if not interests:
+        story.append(Paragraph("No CSR projects pledged during this fiscal year.", body_st))
+    else:
+        hdr = [["Project", "NGO", "Sch VII", "Pledge", "Status"]]
+        rows = []
+        for i in interests[:25]:
+            proj = await db.projects.find_one({"id": i["project_id"]}, {"_id": 0})
+            s7 = rule_based_schedule7_match(proj) if proj else {"category_id": "-"}
+            rows.append([
+                (i.get("project_title") or "-")[:38],
+                (i.get("ngo_name") or "-")[:22],
+                s7.get("category_id") or "-",
+                _inr_pdf(i.get("pledge_amount") or 0),
+                (i.get("payment_status") or i.get("status") or "pending").upper(),
+            ])
+        tbl = Table(hdr + rows, colWidths=[6*cm, 4*cm, 2*cm, 2.5*cm, 2.5*cm])
+        tbl.setStyle(TableStyle([
+            ("BACKGROUND", (0,0), (-1,0), colors.HexColor("#2B4C3B")),
+            ("TEXTCOLOR", (0,0), (-1,0), colors.white),
+            ("FONTNAME", (0,0), (-1,0), "Helvetica-Bold"),
+            ("FONTSIZE", (0,0), (-1,-1), 8.5),
+            ("ROWBACKGROUNDS", (0,1), (-1,-1), [colors.white, colors.HexColor("#F9F9F7")]),
+            ("TEXTCOLOR", (0,1), (-1,-1), colors.HexColor("#1A231E")),
+            ("BOTTOMPADDING", (0,0), (-1,-1), 6),
+            ("TOPPADDING", (0,0), (-1,-1), 6),
+            ("GRID", (0,1), (-1,-1), 0.25, colors.HexColor("#E2E8F0")),
+        ]))
+        story.append(tbl)
+
+    story.append(Paragraph("Verification & audit trail", h2_st))
+    story.append(Paragraph(
+        "Every NGO listed above has been verified on the CSR Bridge platform by a certified Chartered Accountant "
+        "against statutory registration, 12A/80G/FCRA status and bank details. Projects are auto-classified under "
+        "Companies Act 2013, Schedule VII. Payment records originate from Razorpay (or the platform's sandbox) with "
+        "timestamps preserved for audit.", body_st,
+    ))
+
+    story.append(Spacer(1, 0.6*cm))
+    story.append(Paragraph(
+        "Disclaimer: CSR Bridge facilitates CSR connections; compliance verified by certified professionals. "
+        "This report is auto-generated for board reference and should be reviewed alongside the company's audited financials. "
+        "All amounts in INR.", small_st,
+    ))
+    story.append(Paragraph(f"Report ID: csrb-135-{uid[-8:]}-{datetime.now(timezone.utc).strftime('%Y%m%d')}", small_st))
+
+    doc.build(story)
+    buf.seek(0)
+    fname = f"CSR-135-{(user.get('organization') or 'report').replace(' ','_')}.pdf"
+    return StreamingResponse(buf, media_type="application/pdf", headers={"Content-Disposition": f"attachment; filename={fname}"})
+
 
 app.include_router(api)
 

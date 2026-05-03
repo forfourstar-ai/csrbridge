@@ -1,0 +1,43 @@
+{
+  "summary": "Iteration 3 (Razorpay mock payments, Schedule VII hybrid check, Impact Updates feed, in-app notifications, Section 135 PDF) backend + frontend tested. All 13 new backend tests pass (plus the 18 regression tests = 31/31). Frontend: Export PDF button downloads a valid PDF, Schedule VII panel renders (SCH7-II / 85% / AI-verified), Impact Updates feed renders, NGO-owner Impact composer renders, Pay Now/Funded-badge flow confirmed end-to-end (a company interest made via backend test was successfully paid and the paid-badge is visible on the project detail page). Notification bell + unread badge are visible in the navbar (shows '3' unread for the company) but they use testids `notif-bell-btn`/`notif-badge` instead of the names (`notification-bell`/`notification-badge`) mentioned in the review request.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/projects/{project_id}/updates", "issue": "Pydantic ImpactUpdateIn still requires `project_id` in the JSON body even though it is in the path. Frontend already sends it, but it is redundant/confusing and will trip new API consumers. Consider making it optional or overwriting from path."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "NotificationBell (Navbar)", "issue": "Review request specifies data-testid=notification-bell / notification-badge, but implementation uses notif-bell-btn / notif-badge. Feature works (3 unread visible) but testids should be aligned with the documented contract.", "selector": "[data-testid=notif-bell-btn]", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "NGO owner → Impact composer submit", "issue": "When submitting an impact update via the UI composer ([data-testid=impact-submit-btn]) the post did not appear in the feed during the test run, and the navbar appeared logged-out in the captured screenshot. Backend POST /projects/{id}/updates itself works (tested directly and seed post is visible). Likely a frontend auth/header or redirect issue after submit. Needs quick E1 investigation — may be a broken redirect or missing token refresh inside ImpactFeed.jsx submit handler.", "affected_selectors": ["[data-testid=impact-composer]", "[data-testid=impact-submit-btn]"]}
+    ],
+    "design_issues": [
+      {"screen": "Console", "issues": ["React hydration warning: '<a> cannot be a descendant of <a>' — there is a nested <Link> inside another <Link> somewhere (likely Navbar home link vs logo). Non-blocking but causes hydration error console noise."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration3.py", "/app/backend/tests/backend_test.py", "/app/test_reports/pytest/pytest_results.xml", "/app/test_reports/pytest/iteration3_results.xml"],
+  "action_items": [
+    "Align NotificationBell testids with the documented contract: rename notif-bell-btn → notification-bell and notif-badge → notification-badge (or update docs). Low priority.",
+    "Investigate why the NGO Impact composer submit did not render the new post in the UI feed during E2E test (backend POST works, UI flow may be dropping auth header or not refetching).",
+    "(Optional) Make ImpactUpdateIn.project_id optional / overwrite it from the path param so the redundant body field is not required.",
+    "(Non-blocking) Fix nested <a> hydration warning in Navbar/Logo."
+  ],
+  "critical_code_review_comments": [
+    "server.py is 1223 lines — large monolith. Consider splitting into modules (auth, projects, payments, schedule7, reports, notifications) for maintainability.",
+    "Mock-mode payment verify accepts empty Razorpay fields unconditionally when RAZORPAY_ENABLED is false — documented and intentional per user choice, but the handler should additionally gate on interest.payment_mode == 'mock' to avoid a future regression where a real razorpay-created interest could be settled without signature if the env vars are later blanked out.",
+    "rule_based_schedule7_match short-circuits at confidence >= 0.6; make this threshold a named constant for easy tuning.",
+    "Section 135 PDF handler loads all interests for the company and re-runs schedule7 rule matching inline — acceptable at current scale but should cache or page for larger portfolios."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration3.py (new)"
+  ],
+  "success_rate": {"backend": "100% (31/31 incl. 13 new)", "frontend": "~90% — 5/6 verified flows working; NGO impact composer UI submit needs investigation"},
+  "test_credentials": "company@demo.in / Demo@12345, ngo@demo.in / Demo@12345 (GRAM, verified), tkf@demo.in / Demo@12345, ngo2@demo.in / Demo@12345, ca@demo.in / Demo@12345 — all verified via backend login endpoint",
+  "seed_data_creation": "Tests created: (1) a mock-paid interest from company → a GRAM project with pledge 250000 (payment_status=paid, status=funded); (2) a new NGO-owned project 'TEST_93dffd' which was then paid via company test (visible in marketplace); (3) one impact update 'TEST update <uuid>' on a GRAM project; (4) multiple TEST_ registered users from existing backend_test.py. Clean-up not automated — E1 may want to run a TEST_ cleanup script.",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Login submit button data-testid is login-submit-btn (there are TWO 'Sign in' buttons on the login page — one in navbar nav-login-btn, one in form login-submit-btn — use testid). Token key is csrb_token in localStorage. Notification bell testids in code are notif-bell-btn/notif-badge (not notification-bell/notification-badge as in review request). Mock payments: order_id starts with order_MOCK_, payment_id with pay_MOCK_; POST /api/payments/verify with just {interest_id} is enough. Schedule7 TKF 'Fiscal' project maps to sch7-xiii via rule method at confidence >=0.6 (verified). POST /api/projects/{id}/updates requires project_id in body too.",
+  "rca of the issue": "NGO impact composer UI submit not reflecting in feed: Root cause not fully confirmed from test logs. Backend endpoint POST /projects/{id}/updates returns 200 for owner and 403 for non-owner (verified in test_impact_updates_public_list_and_owner_post + test_impact_update_non_owner_403). Frontend component ImpactFeed.jsx sends {project_id, ...form} on submit which matches schema. Likely causes to check: (a) api.js axios instance is not attaching Authorization header after reload in this flow, (b) onSuccess in ImpactFeed.jsx may not re-fetch the list, or (c) the screenshot was taken while a full page reload stripped auth. Reproduction: log in as ngo@demo.in, go to any GRAM project, fill impact-title-input + impact-body-input, click impact-submit-btn, check feed."
+}

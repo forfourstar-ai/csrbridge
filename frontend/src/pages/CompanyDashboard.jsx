@@ -96,6 +96,19 @@ export default function CompanyDashboard() {
     URL.revokeObjectURL(url);
   };
 
+  const exportPdf = async () => {
+    try {
+      const res = await api.get("/reports/section135/pdf", { responseType: "blob" });
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement("a");
+      a.href = url; a.download = `CSR-Section135-${(user.organization || "report").replace(/\s+/g, "_")}.pdf`; a.click();
+      URL.revokeObjectURL(url);
+      toast.success("Section 135 report downloaded");
+    } catch (e) {
+      toast.error("Could not generate PDF");
+    }
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-6 lg:px-8 py-10">
       <div className="flex items-end justify-between flex-wrap gap-4">
@@ -104,9 +117,14 @@ export default function CompanyDashboard() {
           <h1 className="mt-2 text-4xl font-heading font-bold text-[#1A231E] tracking-tight">Hi {user.name.split(" ")[0]}</h1>
           <p className="mt-1 text-[#4A5550] text-sm">{user.organization} · CSR Section 135</p>
         </div>
-        <Button onClick={exportCsv} variant="outline" data-testid="export-csr-btn" className="border-[#2B4C3B] text-[#2B4C3B]">
-          <Download className="w-4 h-4 mr-1.5" /> Export CSR Report
-        </Button>
+        <div className="flex gap-2 flex-wrap">
+          <Button onClick={exportPdf} data-testid="export-pdf-btn" className="bg-[#2B4C3B] hover:bg-[#1E362A] text-white">
+            <Download className="w-4 h-4 mr-1.5" /> Section 135 PDF
+          </Button>
+          <Button onClick={exportCsv} variant="outline" data-testid="export-csr-btn" className="border-[#2B4C3B] text-[#2B4C3B]">
+            <Download className="w-4 h-4 mr-1.5" /> Export CSV
+          </Button>
+        </div>
       </div>
 
       {/* Stat tiles */}
