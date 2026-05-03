@@ -98,6 +98,12 @@ class CaActionIn(BaseModel):
     action: Literal["approve", "reject"]
     notes: Optional[str] = ""
 
+class CompanyCsrProfileIn(BaseModel):
+    net_profit_y1: float  # oldest
+    net_profit_y2: float
+    net_profit_y3: float  # most recent
+    fiscal_year: str = "2025-26"  # e.g. "2025-26"
+
 # ---------- Auth helpers ----------
 def hash_password(p: str) -> str:
     return bcrypt.hashpw(p.encode(), bcrypt.gensalt()).decode()
@@ -416,12 +422,39 @@ async def company_stats(user: dict = Depends(require_role("company"))):
     uid = str(user["_id"])
     interests = await db.interests.find({"company_user_id": uid}, {"_id": 0}).to_list(500)
     total_pledged = sum(i.get("pledge_amount") or 0 for i in interests)
+    profile = await db.company_csr_profiles.find_one({"user_id": uid}, {"_id": 0})
+    mandated = 0.0
+    avg_profit = 0.0
+    if profile:
+        avg_profit = (profile["net_profit_y1"] + profile["net_profit_y2"] + profile["net_profit_y3"]) / 3
+        mandated = round(avg_profit * 0.02, 2)
+    unspent = max(0.0, mandated - total_pledged)
+    pct_committed = (total_pledged / mandated * 100) if mandated > 0 else 0
     return {
         "interests_count": len(interests),
         "active_projects": len([i for i in interests if i["status"] != "completed"]),
         "total_pledged": total_pledged,
         "recent_interests": interests[:5],
+        "csr_profile": profile,
+        "mandated_csr": mandated,
+        "avg_net_profit": round(avg_profit, 2),
+        "unspent": unspent,
+        "pct_committed": round(pct_committed, 1),
     }
+
+@api.get("/company/csr-profile")
+async def get_company_csr_profile(user: dict = Depends(require_role("company"))):
+    p = await db.company_csr_profiles.find_one({"user_id": str(user["_id"])}, {"_id": 0})
+    return p or {}
+
+@api.put("/company/csr-profile")
+async def update_company_csr_profile(body: CompanyCsrProfileIn, user: dict = Depends(require_role("company"))):
+    uid = str(user["_id"])
+    doc = body.model_dump()
+    doc["user_id"] = uid
+    doc["updated_at"] = datetime.now(timezone.utc).isoformat()
+    await db.company_csr_profiles.update_one({"user_id": uid}, {"$set": doc}, upsert=True)
+    return doc
 
 @api.get("/stats/ngo")
 async def ngo_stats(user: dict = Depends(require_role("ngo"))):
@@ -668,6 +701,19 @@ async def seed_demo():
                 "status": "active",
                 "created_at": now,
             })
+
+    # Seed CSR profile for demo Company so the tracker shows data immediately
+    comp_uid = id_map.get("company@demo.in")
+    if comp_uid and not await db.company_csr_profiles.find_one({"user_id": comp_uid}):
+        # ~₹850 Cr avg profit → mandated CSR = ₹17 Cr
+        await db.company_csr_profiles.insert_one({
+            "user_id": comp_uid,
+            "net_profit_y1": 7500000000,  # ₹750 Cr
+            "net_profit_y2": 8500000000,  # ₹850 Cr
+            "net_profit_y3": 9500000000,  # ₹950 Cr → avg ₹850 Cr → 2% = ₹17 Cr
+            "fiscal_year": "2025-26",
+            "updated_at": now,
+        })
 
     # Keep ngo_name on existing projects in sync
     await db.projects.update_many({"ngo_user_id": ngo_uid}, {"$set": {"ngo_name": "GRAM Association"}})

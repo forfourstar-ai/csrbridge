@@ -41,10 +41,11 @@ Build a SaaS **CSR Marketplace Platform (India)** — a trusted web ecosystem co
 - `GET /ca/ngos`, `POST /ca/verify`, `GET /ca/ngo/{id}/files`
 - `POST /ai/match` (Claude Sonnet 4.5)
 - `POST /files/upload`, `GET /files/mine`, `GET /files/{id}/download`, `DELETE /files/{id}` (Emergent Object Storage)
-- `GET /stats/company`, `GET /stats/ngo`, `GET /stats/ca`
+- `GET /stats/company` (includes CSR tracker figures), `GET /stats/ngo`, `GET /stats/ca`
+- `GET/PUT /company/csr-profile` — 3-year net profit entry
 
 **Frontend pages:**
-- Landing, Login, Register (with role selector), Marketplace (with filters), Project Detail (with Express Interest dialog), Company Dashboard (stats + AI Budget Matcher + CSV export + interests table), NGO Dashboard (Profile / Projects / Interests tabs + project creation dialog), CA Dashboard (Pending / Verified / Rejected queue + Review dialog), Documents Vault
+- Landing, Login, Register (with role selector), Marketplace (with filters), Project Detail (with Express Interest dialog), Company Dashboard (stats + **CSR Spend Tracker (Section 135) with mandated vs allocated vs unspent visual + FY-end countdown** + AI Budget Matcher + CSV export + interests table), NGO Dashboard (Profile / Projects / Interests tabs + project creation dialog), CA Dashboard (Pending / Verified / Rejected queue + Review dialog), Documents Vault
 
 **Seed data:**
 - 3 demo accounts: Company (`company@demo.in`), NGO (`ngo@demo.in` — **GRAM Association**, pre-verified, real data from gramassociation.org), CA (`ca@demo.in`). All password `Demo@12345`.
