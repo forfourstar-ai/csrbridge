@@ -1076,6 +1076,9 @@ async def seed_demo():
         "verification_notes": "Verified by demo CA at platform launch — all statutory documents on file.",
         "verified_by": id_map["ca@demo.in"],
         "verified_at": now,
+        "star_rating": 4,
+        "impact_score": 3.9,
+        "impact_score_rationale": "Strong multi-year programs (2019 & 2020 flagships), measurable on-ground impact (6,978+ lives, 2 water bodies restored), institutional partnerships (NABARD, IIM Ranchi, Barefoot College) and transparent reporting.",
         "created_at": now,
     }
     await db.ngo_profiles.update_one({"user_id": ngo_uid}, {"$set": gram_profile}, upsert=True)
@@ -1095,7 +1098,7 @@ async def seed_demo():
                 "flagship TIOL Tax Congress each year, bringing together experts in taxation, trade, and public policy."
             ),
             "website": "https://tioltkf.org",
-            "logo_url": "",  # not publicly accessible; frontend falls back to monogram
+            "logo_url": "",
             "address": "New Delhi, India",
             "bank_account_name": "TIOL Knowledge Foundation",
             "bank_account_number": "XXXXXX9821",
@@ -1110,6 +1113,9 @@ async def seed_demo():
             "verification_notes": "Verified by demo CA — documents and FY-ending financials reviewed.",
             "verified_by": id_map["ca@demo.in"],
             "verified_at": now,
+            "star_rating": 4,
+            "impact_score": 3.8,
+            "impact_score_rationale": "Highly consistent thought-leadership outputs; annual flagship Tax Congress; multi-year run of TIOL Awards; quality publications incl. 5-Years-of-GST compendium.",
             "created_at": now,
         }
         await db.ngo_profiles.update_one({"user_id": tkf_uid}, {"$set": tkf_profile}, upsert=True)
