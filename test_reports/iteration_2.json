@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend E2E testing complete for CSR Bridge MVP. All critical user flows working: landing page, login (Company/NGO/CA via demo-fill buttons), AI Budget Matcher returning 3 recommendations with rationale, marketplace with 5 GRAM Association projects in Jharkhand and filters, project detail page, Express Interest with success toast, NGO dashboard with Verified badge & GRAM profile, CA verification queue tabs, Documents upload+list, role gating, and logout. No '/login/login' route issue observed.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Multiple modals (Express Interest, New Project, etc.)", "issues": ["Radix Dialog console warning: 'Missing Description or aria-describedby={undefined} for {DialogContent}'. Add DialogDescription or aria-describedby to silence the a11y warning."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/backend_test.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "(Minor a11y) Add DialogDescription to all shadcn Dialog components (Express Interest, NgoDashboard New Project, CA Review) to remove Radix aria-describedby warning."
+  ],
+  "critical_code_review_comments": [
+    "CA Dashboard tabs work correctly but seed_demo creates GRAM Association as pre-verified, so the Pending queue is always empty in demo. Consider seeding one un-verified NGO so reviewers can demo the Approve/Reject flow without going through Register first.",
+    "Marketplace 'Verified-only' checkbox toggling does not visibly change the count because all 5 seed projects are already from a verified NGO (expected). To make the filter demoable, seed an unverified NGO+project."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (18/18 from prior iteration)", "frontend": "100% on tested flows (11/11 critical flows)"},
+  "test_credentials": "company@demo.in / Demo@12345, ngo@demo.in / Demo@12345, ca@demo.in / Demo@12345 (all working)",
+  "seed_data_creation": "Uploaded one test_upload.txt as an NGO into the Document Vault (then deleted via NGO logout - actually still present in NGO's vault). Express Interest record created from company@demo.in on Spring Water Revival project (toast 'Interest submitted' confirmed).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All critical frontend flows are verified working through the public REACT_APP_BACKEND_URL. AI match takes ~5-15s (Claude Sonnet 4.5) - wait at least 12s after click. Hero title 'Fund impact. Prove compliance.' is split into two visual lines ('Fund impact.' + 'Prove compliance.') so do partial-text matching, not exact-string matching, when asserting. CA Pending tab is empty because seed creates GRAM as pre-verified - this is intentional, not a bug. Demo-fill buttons populate the email/password correctly and submission redirects to /dashboard for all three roles."
+}
