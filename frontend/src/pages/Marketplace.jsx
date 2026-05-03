@@ -5,6 +5,7 @@ import { Input } from "../components/ui/input";
 import { Button } from "../components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Badge } from "../components/ui/badge";
+import NgoBrand from "../components/NgoBrand";
 import { Search, MapPin, BadgeCheck, Clock } from "lucide-react";
 
 const CATEGORIES = ["Education", "Healthcare", "Environment", "Livelihood", "Gender Equality", "Sanitation"];
@@ -97,12 +98,14 @@ export default function Marketplace() {
                   <span className="flex items-center gap-1"><MapPin className="w-3 h-3" />{p.location}</span>
                   <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{p.timeline_months} mo</span>
                 </div>
-                <div className="mt-4 pt-4 border-t border-[#E2E8F0] flex items-end justify-between">
+                <div className="mt-4 pt-4 border-t border-[#E2E8F0] flex items-end justify-between gap-3">
                   <div>
                     <div className="text-[10px] uppercase tracking-wider text-[#8FB9A8] font-semibold">Funding need</div>
                     <div className="text-xl font-heading font-bold text-[#2B4C3B]">{formatINR(p.funding_required)}</div>
                   </div>
-                  <div className="text-xs text-[#4A5550]">{p.ngo_name}</div>
+                  <div className="min-w-0 max-w-[55%]">
+                    <NgoBrand name={p.ngo_name} website={p.ngo_website} logoUrl={p.ngo_logo_url} size="sm" testId={`ngo-brand-${p.ngo_user_id}`} />
+                  </div>
                 </div>
               </div>
             </Link>

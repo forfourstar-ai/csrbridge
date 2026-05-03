@@ -5,6 +5,7 @@ import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "../components/ui/dialog";
+import NgoBrand from "../components/NgoBrand";
 import { toast } from "sonner";
 import { BadgeCheck, Clock, XCircle, FileText } from "lucide-react";
 
@@ -95,7 +96,9 @@ export default function CaDashboard() {
                 <tbody>
                   {ngos.map((n) => (
                     <tr key={n.user_id} className="border-t border-[#E2E8F0]" data-testid={`ca-ngo-row-${n.user_id}`}>
-                      <td className="px-4 py-3 font-medium text-[#1A231E]">{n.org_name}</td>
+                      <td className="px-4 py-3">
+                        <NgoBrand name={n.org_name} website={n.website} logoUrl={n.logo_url} size="sm" testId={`ca-ngo-brand-${n.user_id}`} />
+                      </td>
                       <td className="px-4 py-3 text-[#4A5550] font-mono text-xs">{n.registration_number || "—"}</td>
                       <td className="px-4 py-3 text-[#4A5550] text-xs">{n.contact_email}</td>
                       <td className="px-4 py-3"><StatusBadge s={n.verification_status} /></td>
@@ -114,7 +117,9 @@ export default function CaDashboard() {
       <Dialog open={!!selected} onOpenChange={(v) => !v && setSelected(null)}>
         <DialogContent className="max-w-2xl" data-testid="ca-review-dialog">
           <DialogHeader>
-            <DialogTitle>{selected?.org_name}</DialogTitle>
+            <DialogTitle>
+              <NgoBrand name={selected?.org_name} website={selected?.website} logoUrl={selected?.logo_url} size="md" testId="ca-dialog-brand" />
+            </DialogTitle>
             <DialogDescription>Review this NGO's profile and uploaded documents, then approve or reject verification.</DialogDescription>
           </DialogHeader>
           {selected && (

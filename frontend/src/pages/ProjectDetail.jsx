@@ -8,6 +8,7 @@ import { Textarea } from "../components/ui/textarea";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "../components/ui/dialog";
+import NgoBrand from "../components/NgoBrand";
 import { toast } from "sonner";
 import { BadgeCheck, MapPin, Clock, Target, ArrowLeft, HeartHandshake } from "lucide-react";
 
@@ -83,8 +84,10 @@ export default function ProjectDetail() {
 
           <div className="mt-10 bg-white border border-[#E2E8F0] rounded-lg p-6">
             <h3 className="font-heading font-semibold text-[#1A231E]">About the NGO</h3>
-            <div className="text-sm font-semibold text-[#2B4C3B] mt-2">{p.ngo_name}</div>
-            {prof.about && <p className="mt-2 text-sm text-[#4A5550] leading-relaxed">{prof.about}</p>}
+            <div className="mt-3">
+              <NgoBrand name={p.ngo_name} website={prof.website} logoUrl={prof.logo_url} size="lg" testId="project-ngo-brand" />
+            </div>
+            {prof.about && <p className="mt-3 text-sm text-[#4A5550] leading-relaxed">{prof.about}</p>}
             {prof.past_work && (
               <>
                 <div className="mt-4 text-xs uppercase tracking-wider text-[#8FB9A8] font-semibold">Track Record</div>

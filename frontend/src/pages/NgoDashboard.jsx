@@ -9,6 +9,7 @@ import { Badge } from "../components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from "../components/ui/dialog";
+import NgoBrand from "../components/NgoBrand";
 import { toast } from "sonner";
 import { BadgeCheck, Clock, XCircle, Plus } from "lucide-react";
 
@@ -30,7 +31,7 @@ const VStatus = ({ status }) => {
 export default function NgoDashboard() {
   const { user } = useAuth();
   const [stats, setStats] = useState({ projects_count: 0, interests_count: 0, total_pledged: 0, verification_status: "pending" });
-  const [profile, setProfile] = useState({ org_name: "", registration_number: "", about: "", website: "", address: "", bank_account_name: "", bank_account_number: "", bank_ifsc: "", csr_eligibility_proof: "", past_work: "" });
+  const [profile, setProfile] = useState({ org_name: "", registration_number: "", about: "", website: "", logo_url: "", address: "", bank_account_name: "", bank_account_number: "", bank_ifsc: "", csr_eligibility_proof: "", past_work: "" });
   const [projects, setProjects] = useState([]);
   const [interests, setInterests] = useState([]);
   const [open, setOpen] = useState(false);
@@ -80,7 +81,9 @@ export default function NgoDashboard() {
       <div className="flex items-end justify-between flex-wrap gap-4">
         <div>
           <div className="text-xs font-semibold uppercase tracking-[0.2em] text-[#8FB9A8]">NGO Dashboard</div>
-          <h1 className="mt-2 text-4xl font-heading font-bold text-[#1A231E] tracking-tight">{user.organization || user.name}</h1>
+          <div className="mt-2">
+            <NgoBrand name={user.organization || user.name} website={profile.website} logoUrl={profile.logo_url} size="lg" testId="ngo-header-brand" />
+          </div>
           <div className="mt-3"><VStatus status={stats.verification_status} /></div>
         </div>
       </div>
@@ -162,7 +165,8 @@ export default function NgoDashboard() {
               <div><Label>Organisation name</Label><Input value={profile.org_name} onChange={(e) => setProfile({ ...profile, org_name: e.target.value })} data-testid="ngo-prof-name" /></div>
               <div><Label>Registration number</Label><Input value={profile.registration_number} onChange={(e) => setProfile({ ...profile, registration_number: e.target.value })} data-testid="ngo-prof-regno" /></div>
               <div className="md:col-span-2"><Label>About</Label><Textarea rows={3} value={profile.about} onChange={(e) => setProfile({ ...profile, about: e.target.value })} data-testid="ngo-prof-about" /></div>
-              <div><Label>Website</Label><Input value={profile.website} onChange={(e) => setProfile({ ...profile, website: e.target.value })} data-testid="ngo-prof-web" /></div>
+              <div><Label>Website</Label><Input value={profile.website} onChange={(e) => setProfile({ ...profile, website: e.target.value })} data-testid="ngo-prof-web" placeholder="https://your-ngo.org" /></div>
+              <div><Label>Logo URL</Label><Input value={profile.logo_url} onChange={(e) => setProfile({ ...profile, logo_url: e.target.value })} data-testid="ngo-prof-logo" placeholder="https://your-ngo.org/logo.png" /></div>
               <div><Label>Address</Label><Input value={profile.address} onChange={(e) => setProfile({ ...profile, address: e.target.value })} data-testid="ngo-prof-address" /></div>
               <div><Label>Bank account name</Label><Input value={profile.bank_account_name} onChange={(e) => setProfile({ ...profile, bank_account_name: e.target.value })} data-testid="ngo-prof-bankname" /></div>
               <div><Label>Bank account number</Label><Input value={profile.bank_account_number} onChange={(e) => setProfile({ ...profile, bank_account_number: e.target.value })} data-testid="ngo-prof-bankacc" /></div>

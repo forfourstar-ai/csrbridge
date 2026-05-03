@@ -58,8 +58,11 @@ export default function Landing() {
               <div className="absolute bottom-6 left-6 right-6 bg-white/95 backdrop-blur rounded-xl p-5 border border-white/40 shadow-lg">
                 <div className="flex items-start gap-3">
                   <BadgeCheck className="w-5 h-5 text-[#1F7A54] flex-shrink-0 mt-0.5" />
-                  <div>
-                    <div className="text-sm font-semibold text-[#1A231E]">GRAM Association · Verified</div>
+                  <div className="flex-1 min-w-0">
+                    <a href="https://www.gramassociation.org" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 group">
+                      <img src="https://www.gramassociation.org/logo-Display.png" alt="GRAM Association logo" className="h-5 w-5 object-contain" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                      <span className="text-sm font-semibold text-[#1A231E] group-hover:text-[#2B4C3B] transition-colors">GRAM Association · Verified</span>
+                    </a>
                     <div className="text-xs text-[#718096] mt-0.5">Spring Water Revival in 10 Jharkhand Villages</div>
                     <div className="mt-2 text-xs text-[#2B4C3B] font-semibold">₹38 Lakhs · 14 months · 4,500 beneficiaries</div>
                   </div>

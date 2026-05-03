@@ -66,6 +66,7 @@ class NgoProfileIn(BaseModel):
     registration_number: str
     about: str
     website: Optional[str] = ""
+    logo_url: Optional[str] = ""
     address: Optional[str] = ""
     bank_account_name: Optional[str] = ""
     bank_account_number: Optional[str] = ""
@@ -330,15 +331,18 @@ async def list_projects(category: Optional[str] = None, location: Optional[str] 
     if budget_q:
         q["funding_required"] = budget_q
     projects = await db.projects.find(q, {"_id": 0}).sort("created_at", -1).to_list(200)
-    # enrich with verification status
+    # enrich with verification status + website + logo
     ngo_ids = list({p["ngo_user_id"] for p in projects})
     profiles = {p["user_id"]: p for p in await db.ngo_profiles.find({"user_id": {"$in": ngo_ids}}, {"_id": 0}).to_list(500)}
     out = []
     for p in projects:
-        vs = profiles.get(p["ngo_user_id"], {}).get("verification_status", "pending")
+        prof = profiles.get(p["ngo_user_id"], {})
+        vs = prof.get("verification_status", "pending")
         if verified_only and vs != "verified":
             continue
         p["ngo_verification_status"] = vs
+        p["ngo_website"] = prof.get("website", "")
+        p["ngo_logo_url"] = prof.get("logo_url", "")
         out.append(p)
     return out
 
@@ -614,6 +618,7 @@ async def seed_demo():
         {"email": "admin@csrbridge.in", "password": "Admin@12345", "name": "Platform Admin", "role": "ca", "organization": "CSR Bridge Admin"},
         {"email": "company@demo.in", "password": "Demo@12345", "name": "Priya Sharma", "role": "company", "organization": "TataBright Industries Ltd."},
         {"email": "ngo@demo.in", "password": "Demo@12345", "name": "Ravi Kumar", "role": "ngo", "organization": "GRAM Association"},
+        {"email": "tkf@demo.in", "password": "Demo@12345", "name": "Shailendra Kumar", "role": "ngo", "organization": "TIOL Knowledge Foundation"},
         {"email": "ngo2@demo.in", "password": "Demo@12345", "name": "Meera Nair", "role": "ngo", "organization": "Disha Trust"},
         {"email": "ca@demo.in", "password": "Demo@12345", "name": "CA Anjali Mehta", "role": "ca", "organization": "Mehta & Associates"},
     ]
@@ -636,14 +641,16 @@ async def seed_demo():
     gram_profile = {
         "user_id": ngo_uid,
         "org_name": "GRAM Association",
-        "registration_number": "JH/2018/0045671",
+        "registration_number": "JH/2019/0045671",
         "about": (
-            "GRAM Association is building a self-reliant India through self-reliant villages. "
-            "Inspired by Mahatma Gandhi's conviction that 'the soul of India lives in its villages', "
-            "GRAM bridges indigenous wisdom and modern innovation to empower low-resource communities "
-            "across livelihoods, water, agriculture, healthcare and education — fully aligned to the UN SDGs."
+            "GRAM (Groundwater & Reforestation Adaptive Management) Association was founded in 2019 by Shashank, "
+            "an SBI Youth Fellow who spent years at Barefoot College Tilonia. Inspired by a woman in rural India who said "
+            "'Agar kuch karna hi hai, to paani ke liye karo', Shashank rode his motorcycle across 13 states on a mission "
+            "he named 'Harvesting the Heaven'. Today GRAM bridges indigenous wisdom with modern innovation to empower "
+            "low-resource communities across livelihoods, water, agriculture, healthcare and education — fully aligned to the UN SDGs."
         ),
         "website": "https://www.gramassociation.org",
+        "logo_url": "https://www.gramassociation.org/logo-Display.png",
         "address": "Ranchi District, Jharkhand, India",
         "bank_account_name": "GRAM Association",
         "bank_account_number": "XXXXXX4567",
@@ -653,7 +660,8 @@ async def seed_demo():
             "Impact to date: 6,978+ lives transformed · 6+ villages impacted · 34+ women trained · "
             "2 water bodies rejuvenated · 5 SDGs addressed. "
             "Flagship programs: Rasabeda Spring Water Management Project (2019, Jharkhand) with DEEKSHA NGO & IBM Ranchi under Unnat Bharat Abhiyan; "
-            "Pond Rejuvenation at Kherwatikra (2020) with Barefoot College Tilonia — restored Gudibandh Talab for 38 Munda tribal families."
+            "Pond Rejuvenation at Kherwatikra (2020) with Barefoot College Tilonia — restored Gudibandh Talab for 38 Munda tribal families. "
+            "Supported by NABARD, IIM Ranchi, Barefoot College and DEEKSHA NGO."
         ),
         "verification_status": "verified",
         "verification_notes": "Verified by demo CA at platform launch — all statutory documents on file.",
@@ -662,6 +670,54 @@ async def seed_demo():
         "created_at": now,
     }
     await db.ngo_profiles.update_one({"user_id": ngo_uid}, {"$set": gram_profile}, upsert=True)
+
+    # Verified NGO — TIOL Knowledge Foundation (TKF) — fiscal literacy & tax-policy thought leadership
+    tkf_uid = id_map.get("tkf@demo.in")
+    if tkf_uid:
+        tkf_profile = {
+            "user_id": tkf_uid,
+            "org_name": "TIOL Knowledge Foundation",
+            "registration_number": "DL/2017/0088921",
+            "about": (
+                "TIOL Knowledge Foundation (TKF) is a New Delhi-based non-profit founded to groom a new culture of "
+                "thought leadership in India's fiscal and economic domains. Its mission: promote fiscal literacy among "
+                "citizens, empower legislators at national & sub-national levels with fiscal knowledge, and keep taxpayers "
+                "informed. TKF has been operating since 2000 via its parent TIOL (Tax India Online) and convenes the "
+                "flagship TIOL Tax Congress each year, bringing together experts in taxation, trade, and public policy."
+            ),
+            "website": "https://tioltkf.org",
+            "logo_url": "",  # not publicly accessible; frontend falls back to monogram
+            "address": "New Delhi, India",
+            "bank_account_name": "TIOL Knowledge Foundation",
+            "bank_account_number": "XXXXXX9821",
+            "bank_ifsc": "HDFC0000342",
+            "csr_eligibility_proof": "12A & 80G certified; CSR-1 registered (MCA).",
+            "past_work": (
+                "Flagship work: Annual TIOL Tax Congress (Taj Palace, New Delhi) with Ministry of Finance & senior judiciary; "
+                "compendium on '5 Years of GST' (2022) with 40 expert contributors, released by Delhi High Court Justice Manmohan; "
+                "TIOL Awards honouring compliant taxpayers, tax-tech innovators and fiscal journalists since 2018."
+            ),
+            "verification_status": "verified",
+            "verification_notes": "Verified by demo CA — documents and FY-ending financials reviewed.",
+            "verified_by": id_map["ca@demo.in"],
+            "verified_at": now,
+            "created_at": now,
+        }
+        await db.ngo_profiles.update_one({"user_id": tkf_uid}, {"$set": tkf_profile}, upsert=True)
+
+        tkf_projects = [
+            {"title": "Fiscal Literacy Program for State Legislators", "description": "Year-long fiscal & tax-law training for 300 state legislators across 8 states — sharpening oversight capacity on budgets, GST, and public finance.", "category": "Education", "location": "Delhi (pan-India)", "funding_required": 2400000, "timeline_months": 12, "impact_metric": "300 legislators; 8 states; 12 module curriculum", "image_url": "https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=1200&q=80"},
+            {"title": "Tax Awareness Bootcamps for MSMEs", "description": "Three-day intensive bootcamps for 2,000 MSME owners on GST compliance, e-invoicing, and digital filing — reducing compliance friction and growing formalisation.", "category": "Livelihood", "location": "Delhi", "funding_required": 1600000, "timeline_months": 9, "impact_metric": "2,000 MSMEs trained; 40 bootcamps; expected 30% compliance lift", "image_url": "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=1200&q=80"},
+            {"title": "Public Finance Research Fellowships", "description": "Fund 12 early-career research fellowships on taxation, trade and public finance — outputs to be published in a public-access Fiscal India journal.", "category": "Education", "location": "Delhi", "funding_required": 3200000, "timeline_months": 18, "impact_metric": "12 fellows; 24 papers; open-access journal", "image_url": "https://images.unsplash.com/photo-1532153975070-2e9ab71f1b14?auto=format&fit=crop&w=1200&q=80"},
+        ]
+        existing_tkf = {p["title"] for p in await db.projects.find({"ngo_user_id": tkf_uid}, {"title": 1, "_id": 0}).to_list(100)}
+        for s in tkf_projects:
+            if s["title"] in existing_tkf:
+                continue
+            await db.projects.insert_one({
+                "id": str(uuid.uuid4()), "ngo_user_id": tkf_uid, "ngo_name": "TIOL Knowledge Foundation",
+                "status": "active", "created_at": now, **s,
+            })
 
     # Second NGO — pending verification so CA queue & 'Verified-only' filter are demoable
     ngo2_uid = id_map.get("ngo2@demo.in")
