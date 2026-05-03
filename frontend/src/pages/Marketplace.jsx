@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import api from "../lib/api";
 import { Input } from "../components/ui/input";
 import { Button } from "../components/ui/button";
@@ -18,6 +18,7 @@ function formatINR(n) {
 }
 
 export default function Marketplace() {
+  const nav = useNavigate();
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState("all");
@@ -82,7 +83,16 @@ export default function Marketplace() {
       ) : (
         <div className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" data-testid="marketplace-grid">
           {projects.map((p) => (
-            <Link to={`/projects/${p.id}`} key={p.id} data-testid={`project-card-${p.id}`} className="group bg-white border border-[#E2E8F0] rounded-lg overflow-hidden card-hover">
+            <article
+              key={p.id}
+              data-testid={`project-card-${p.id}`}
+              onClick={(e) => {
+                // don't navigate if user clicked an inner link (e.g. NGO brand)
+                if (e.target.closest("a")) return;
+                nav(`/projects/${p.id}`);
+              }}
+              className="group bg-white border border-[#E2E8F0] rounded-lg overflow-hidden card-hover cursor-pointer"
+            >
               <div className="aspect-[16/10] overflow-hidden bg-[#F9F9F7]">
                 {p.image_url && <img src={p.image_url} alt={p.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />}
               </div>
@@ -108,7 +118,7 @@ export default function Marketplace() {
                   </div>
                 </div>
               </div>
-            </Link>
+            </article>
           ))}
         </div>
       )}

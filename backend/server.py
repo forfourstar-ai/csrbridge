@@ -131,7 +131,7 @@ class PayVerifyIn(BaseModel):
     razorpay_signature: Optional[str] = None
 
 class ImpactUpdateIn(BaseModel):
-    project_id: str
+    project_id: Optional[str] = None  # optional — path param takes precedence
     title: str
     body: str
     image_url: Optional[str] = ""
