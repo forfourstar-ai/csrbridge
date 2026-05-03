@@ -1,6 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { Button } from "../components/ui/button";
+import FeaturedNgos from "../components/FeaturedNgos";
 import { ShieldCheck, Building2, HeartHandshake, BadgeCheck, ArrowRight, FileSpreadsheet, Sparkles } from "lucide-react";
 
 const HERO_IMG = "https://images.unsplash.com/photo-1542323228-002ac256e7b8?auto=format&fit=crop&w=1600&q=80";
@@ -97,6 +98,9 @@ export default function Landing() {
           ))}
         </div>
       </section>
+
+      {/* Featured NGOs rail — credibility proof for visiting CFOs */}
+      <FeaturedNgos />
 
       {/* Workflow */}
       <section className="py-24 bg-[#F9F9F7]">

@@ -594,6 +594,28 @@ async def ca_ngo_files(ngo_user_id: str, user: dict = Depends(require_role("ca")
 async def root():
     return {"app": "CSR Bridge", "status": "ok"}
 
+@api.get("/public/featured-ngos")
+async def public_featured_ngos(limit: int = 20):
+    """Public endpoint — verified NGOs for landing page credibility rail."""
+    ngos = await db.ngo_profiles.find(
+        {"verification_status": "verified"},
+        {"_id": 0, "bank_account_number": 0, "bank_ifsc": 0, "bank_account_name": 0}
+    ).sort("verified_at", -1).to_list(limit)
+    out = []
+    for n in ngos:
+        # Short tag derived from about (first sentence, max 110 chars)
+        about = n.get("about", "") or ""
+        tag = about.split(".")[0][:110] + ("…" if len(about) > 110 else "")
+        out.append({
+            "user_id": n["user_id"],
+            "org_name": n["org_name"],
+            "website": n.get("website", ""),
+            "logo_url": n.get("logo_url", ""),
+            "address": n.get("address", ""),
+            "tag": tag,
+        })
+    return out
+
 app.include_router(api)
 
 # ---------- Startup ----------
