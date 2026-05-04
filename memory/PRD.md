@@ -96,6 +96,10 @@ Build a SaaS **CSR Marketplace Platform (India)** — a trusted web ecosystem co
 - **Backend: 31/31 pytest passing** (18 core + 13 new iteration-3 tests)
 - **Frontend: 5/6 E2E flows verified** (post-fix for nested `<a>` + impact composer submit validated)
 - **Feb 2026 SDG Personalization Suite verified** (Featured NGOs SDG filter, AI matcher overlap, NGO manual SDG override): backend curl + frontend screenshot smoke test passed
+- **Feb 2026 SDG official UN icons on picker tiles**: added `icon_url` for all 17 SDGs from un.org/sustainabledevelopment (2019/12 action card squares); applied to Onboarding grid, SdgFocusEditor dialog, and NGO project-create picker
+
+## Deployment
+- **Deploy-readiness audit: PASS** (Feb 2026) — no hardcoded env vars, MongoDB `DB_NAME` env-driven, `REACT_APP_BACKEND_URL` everywhere, CORS `*`, no ML/blockchain deps, supervisor config valid, mocked Razorpay + env-gated SendGrid acceptable for deployment.
 
 ## Prioritized backlog
 - **P1**: Real Razorpay keys activation + milestone-escrow splits (partial pledges → disburse in tranches)
