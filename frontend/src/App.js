@@ -9,6 +9,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import Onboarding from "./pages/Onboarding";
 import Marketplace from "./pages/Marketplace";
 import ProjectDetail from "./pages/ProjectDetail";
 import DashboardRouter from "./pages/DashboardRouter";
@@ -24,6 +25,7 @@ export default function App() {
             <Route path="/" element={<Landing />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
+            <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
             <Route path="/marketplace" element={<Marketplace />} />
             <Route path="/projects/:id" element={<ProjectDetail />} />
             <Route path="/dashboard" element={<ProtectedRoute><DashboardRouter /></ProtectedRoute>} />

@@ -31,7 +31,7 @@ export default function Register() {
     setBusy(false);
     if (r.ok) {
       toast.success("Account created");
-      nav("/dashboard");
+      nav("/onboarding");
     } else {
       toast.error(r.error);
     }

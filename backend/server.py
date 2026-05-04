@@ -136,6 +136,16 @@ class ImpactUpdateIn(BaseModel):
     body: str
     image_url: Optional[str] = ""
 
+class OnboardingSdgIn(BaseModel):
+    sdg_goals: List[str] = []  # e.g. ["sdg-1", "sdg-4", "sdg-13"]
+
+class OnboardingCaIn(BaseModel):
+    icai_membership_number: Optional[str] = ""
+    firm_name: Optional[str] = ""
+    years_of_experience: Optional[int] = 0
+    specialization: Optional[str] = ""
+    uploaded_file_ids: List[str] = []
+
 # ---------- Auth helpers ----------
 def hash_password(p: str) -> str:
     return bcrypt.hashpw(p.encode(), bcrypt.gensalt()).decode()
@@ -158,6 +168,8 @@ def user_to_out(u: dict) -> dict:
         "name": u["name"],
         "role": u["role"],
         "organization": u.get("organization"),
+        "onboarded": bool(u.get("onboarded", False)),
+        "sdg_goals": u.get("sdg_goals", []),
         "created_at": u["created_at"] if isinstance(u["created_at"], str) else u["created_at"].isoformat(),
     }
 
@@ -704,6 +716,62 @@ async def create_notification(user_id: str, title: str, body: str, link: str = "
     doc.pop("_id", None)
     return doc
 
+# ---------- UN Sustainable Development Goals ----------
+SDG_GOALS = [
+    {"id": "sdg-1",  "number": 1,  "title": "No Poverty",                                   "color": "#E5243B"},
+    {"id": "sdg-2",  "number": 2,  "title": "Zero Hunger",                                  "color": "#DDA63A"},
+    {"id": "sdg-3",  "number": 3,  "title": "Good Health & Well-being",                     "color": "#4C9F38"},
+    {"id": "sdg-4",  "number": 4,  "title": "Quality Education",                            "color": "#C5192D"},
+    {"id": "sdg-5",  "number": 5,  "title": "Gender Equality",                              "color": "#FF3A21"},
+    {"id": "sdg-6",  "number": 6,  "title": "Clean Water & Sanitation",                     "color": "#26BDE2"},
+    {"id": "sdg-7",  "number": 7,  "title": "Affordable & Clean Energy",                    "color": "#FCC30B"},
+    {"id": "sdg-8",  "number": 8,  "title": "Decent Work & Economic Growth",                "color": "#A21942"},
+    {"id": "sdg-9",  "number": 9,  "title": "Industry, Innovation & Infrastructure",        "color": "#FD6925"},
+    {"id": "sdg-10", "number": 10, "title": "Reduced Inequalities",                         "color": "#DD1367"},
+    {"id": "sdg-11", "number": 11, "title": "Sustainable Cities & Communities",             "color": "#FD9D24"},
+    {"id": "sdg-12", "number": 12, "title": "Responsible Consumption & Production",         "color": "#BF8B2E"},
+    {"id": "sdg-13", "number": 13, "title": "Climate Action",                               "color": "#3F7E44"},
+    {"id": "sdg-14", "number": 14, "title": "Life Below Water",                             "color": "#0A97D9"},
+    {"id": "sdg-15", "number": 15, "title": "Life on Land",                                 "color": "#56C02B"},
+    {"id": "sdg-16", "number": 16, "title": "Peace, Justice & Strong Institutions",         "color": "#00689D"},
+    {"id": "sdg-17", "number": 17, "title": "Partnerships for the Goals",                   "color": "#19486A"},
+]
+
+@api.get("/onboarding/sdg-goals")
+async def onboarding_sdg_list():
+    return SDG_GOALS
+
+@api.post("/onboarding/sdg")
+async def onboarding_save_sdg(body: OnboardingSdgIn, user: dict = Depends(get_current_user)):
+    if user["role"] not in ("ngo", "company"):
+        raise HTTPException(status_code=403, detail="Only NGO or Company can set SDG focus areas")
+    valid = {g["id"] for g in SDG_GOALS}
+    cleaned = [g for g in body.sdg_goals if g in valid]
+    if not cleaned:
+        raise HTTPException(status_code=400, detail="Select at least one SDG goal")
+    await db.users.update_one(
+        {"_id": ObjectId(user["_id"]) if not isinstance(user.get("_id"), ObjectId) else user["_id"]},
+        {"$set": {"sdg_goals": cleaned, "onboarded": True, "onboarded_at": datetime.now(timezone.utc).isoformat()}},
+    )
+    return {"ok": True, "sdg_goals": cleaned}
+
+@api.post("/onboarding/ca-docs")
+async def onboarding_save_ca(body: OnboardingCaIn, user: dict = Depends(require_role("ca"))):
+    if not body.icai_membership_number and not body.uploaded_file_ids:
+        raise HTTPException(status_code=400, detail="Provide ICAI membership number or upload at least one document")
+    await db.users.update_one(
+        {"_id": user["_id"] if isinstance(user.get("_id"), ObjectId) else ObjectId(user["_id"])},
+        {"$set": {
+            "icai_membership_number": body.icai_membership_number,
+            "firm_name": body.firm_name or user.get("organization"),
+            "years_of_experience": body.years_of_experience,
+            "specialization": body.specialization,
+            "onboarded": True,
+            "onboarded_at": datetime.now(timezone.utc).isoformat(),
+        }},
+    )
+    return {"ok": True}
+
 # ---------- Impact Score (AI-assisted star rating) ----------
 def compute_heuristic_impact_score(profile: dict, updates: list, projects: list) -> dict:
     """Deterministic base score out of 4. AI can refine."""
@@ -1120,10 +1188,19 @@ async def seed_demo():
         existing = await db.users.find_one({"email": u["email"]})
         if existing:
             id_map[u["email"]] = str(existing["_id"])
+            # Ensure demo users are marked onboarded with sensible defaults
+            await db.users.update_one({"_id": existing["_id"]}, {"$set": {
+                "onboarded": True,
+                "sdg_goals": existing.get("sdg_goals") or (
+                    ["sdg-4", "sdg-6", "sdg-13"] if u["role"] in ("ngo", "company") else []
+                ),
+            }})
             continue
         doc = {
             "email": u["email"], "password_hash": hash_password(u["password"]),
             "name": u["name"], "role": u["role"], "organization": u["organization"],
+            "onboarded": True,
+            "sdg_goals": ["sdg-4", "sdg-6", "sdg-13"] if u["role"] in ("ngo", "company") else [],
             "created_at": now,
         }
         r = await db.users.insert_one(doc)
