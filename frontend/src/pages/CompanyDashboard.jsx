@@ -311,17 +311,32 @@ export default function CompanyDashboard() {
           <div className="mt-6 pt-6 border-t border-[#E2E8F0]" data-testid="ai-match-results">
             <div className="text-sm text-[#4A5550] italic">“{recs.rationale}”</div>
             <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-              {recs.recommendations.map((r) => (
-                <Link key={r.id} to={`/projects/${r.id}`} data-testid={`ai-match-rec-${r.id}`} className="bg-[#F9F9F7] border border-[#E2E8F0] rounded-lg p-4 card-hover">
-                  <div className="text-[10px] uppercase tracking-wider text-[#8FB9A8] font-semibold">{r.category}</div>
-                  <div className="mt-1 font-heading font-semibold text-[#1A231E] leading-snug line-clamp-2">{r.title}</div>
-                  {r.sdg_goals && r.sdg_goals.length > 0 && (
-                    <div className="mt-2"><SdgChipRow goalIds={r.sdg_goals} size="sm" showTitle={false} max={3} /></div>
-                  )}
-                  <div className="mt-2 text-xs text-[#4A5550]">{r.location} · {r.timeline_months} mo</div>
-                  <div className="mt-3 text-[#2B4C3B] font-semibold">{formatINR(r.funding_required)}</div>
-                </Link>
-              ))}
+              {recs.recommendations.map((r) => {
+                const overlap = (r.sdg_goals || []).filter((s) => (recs.company_sdgs || []).includes(s));
+                return (
+                  <Link key={r.id} to={`/projects/${r.id}`} data-testid={`ai-match-rec-${r.id}`} className="bg-[#F9F9F7] border border-[#E2E8F0] rounded-lg p-4 card-hover">
+                    <div className="text-[10px] uppercase tracking-wider text-[#8FB9A8] font-semibold">{r.category}</div>
+                    <div className="mt-1 font-heading font-semibold text-[#1A231E] leading-snug line-clamp-2">{r.title}</div>
+                    {r.sdg_goals && r.sdg_goals.length > 0 && (
+                      <div className="mt-2"><SdgChipRow goalIds={r.sdg_goals} size="sm" showTitle={false} max={3} /></div>
+                    )}
+                    <div className="mt-2 text-xs text-[#4A5550]">{r.location} · {r.timeline_months} mo</div>
+                    <div className="mt-3 text-[#2B4C3B] font-semibold">{formatINR(r.funding_required)}</div>
+                    {overlap.length > 0 ? (
+                      <div className="mt-3 pt-3 border-t border-[#E2E8F0]" data-testid={`ai-match-rationale-${r.id}`}>
+                        <div className="text-[10px] uppercase tracking-wider text-[#1F7A54] font-semibold inline-flex items-center gap-1">
+                          <Sparkles className="w-3 h-3" /> Matches {overlap.length} of your SDG{overlap.length === 1 ? "" : "s"}
+                        </div>
+                        <div className="mt-1.5"><SdgChipRow goalIds={overlap} size="sm" showTitle={true} max={4} /></div>
+                      </div>
+                    ) : (recs.company_sdgs || []).length > 0 ? (
+                      <div className="mt-3 pt-3 border-t border-[#E2E8F0] text-[10px] text-[#718096]">
+                        Different focus from your SDGs — included for budget fit.
+                      </div>
+                    ) : null}
+                  </Link>
+                );
+              })}
             </div>
           </div>
         )}

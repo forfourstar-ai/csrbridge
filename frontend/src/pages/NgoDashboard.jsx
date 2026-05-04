@@ -38,7 +38,20 @@ export default function NgoDashboard() {
   const [projects, setProjects] = useState([]);
   const [interests, setInterests] = useState([]);
   const [open, setOpen] = useState(false);
-  const [newProject, setNewProject] = useState({ title: "", description: "", category: "Education", location: "", funding_required: "", timeline_months: "12", impact_metric: "", image_url: "" });
+  const [newProject, setNewProject] = useState({ title: "", description: "", category: "Education", location: "", funding_required: "", timeline_months: "12", impact_metric: "", image_url: "", sdg_goals: [] });
+  const [allSdgs, setAllSdgs] = useState([]);
+
+  useEffect(() => {
+    api.get("/onboarding/sdg-goals").then(({ data }) => setAllSdgs(data)).catch(() => {});
+  }, []);
+
+  const toggleProjectSdg = (id) => {
+    setNewProject((np) => {
+      const has = np.sdg_goals.includes(id);
+      const next = has ? np.sdg_goals.filter((x) => x !== id) : [...np.sdg_goals, id].slice(0, 4);
+      return { ...np, sdg_goals: next };
+    });
+  };
 
   const load = async () => {
     try {
@@ -74,7 +87,7 @@ export default function NgoDashboard() {
       });
       toast.success("Project listed!");
       setOpen(false);
-      setNewProject({ title: "", description: "", category: "Education", location: "", funding_required: "", timeline_months: "12", impact_metric: "", image_url: "" });
+      setNewProject({ title: "", description: "", category: "Education", location: "", funding_required: "", timeline_months: "12", impact_metric: "", image_url: "", sdg_goals: [] });
       load();
     } catch (e) { toast.error(formatApiError(e.response?.data?.detail)); }
   };
@@ -148,6 +161,32 @@ export default function NgoDashboard() {
                   <div><Label>Timeline (months)</Label><Input type="number" value={newProject.timeline_months} onChange={(e) => setNewProject({ ...newProject, timeline_months: e.target.value })} data-testid="np-timeline-input" /></div>
                   <div className="md:col-span-2"><Label>Impact metric</Label><Input value={newProject.impact_metric} onChange={(e) => setNewProject({ ...newProject, impact_metric: e.target.value })} placeholder="e.g. 6,000 students; 20 schools" data-testid="np-impact-input" /></div>
                   <div className="md:col-span-2"><Label>Image URL (optional)</Label><Input value={newProject.image_url} onChange={(e) => setNewProject({ ...newProject, image_url: e.target.value })} data-testid="np-image-input" /></div>
+                  <div className="md:col-span-2">
+                    <Label>UN SDG focus <span className="text-[#718096] font-normal text-xs">(pick up to 4 — auto-derived from category if left empty)</span></Label>
+                    <div className="mt-2 flex flex-wrap gap-1.5" data-testid="np-sdg-picker">
+                      {allSdgs.map((g) => {
+                        const isSel = newProject.sdg_goals.includes(g.id);
+                        return (
+                          <button
+                            key={g.id}
+                            type="button"
+                            onClick={() => toggleProjectSdg(g.id)}
+                            data-testid={`np-sdg-${g.id}`}
+                            className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded transition-all ${isSel ? "ring-2 ring-offset-1 ring-[#2B4C3B]" : "opacity-60 hover:opacity-100"}`}
+                            style={{ backgroundColor: g.color, color: "white" }}
+                            title={`SDG ${g.number}: ${g.title}`}
+                          >
+                            <span className="font-mono">{String(g.number).padStart(2, "0")}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {newProject.sdg_goals.length > 0 && (
+                      <div className="text-[10px] text-[#4A5550] mt-2">
+                        Selected: <span className="font-semibold">{newProject.sdg_goals.length}/4</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
                 <DialogFooter>
                   <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>

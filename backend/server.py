@@ -906,15 +906,23 @@ async def root():
     return {"app": "CSR Bridge", "status": "ok"}
 
 @api.get("/public/featured-ngos")
-async def public_featured_ngos(limit: int = 20):
-    """Public endpoint — verified NGOs for landing page credibility rail."""
+async def public_featured_ngos(limit: int = 20, sdg: Optional[str] = None):
+    """Public endpoint — verified NGOs for landing page credibility rail. Optional ?sdg=sdg-X filter."""
     ngos = await db.ngo_profiles.find(
         {"verification_status": "verified"},
         {"_id": 0, "bank_account_number": 0, "bank_ifsc": 0, "bank_account_name": 0}
     ).sort("verified_at", -1).to_list(limit)
+    # Aggregate each NGO's project SDGs
+    uids = [n["user_id"] for n in ngos]
+    proj_by_ngo = {}
+    async for p in db.projects.find({"ngo_user_id": {"$in": uids}}, {"ngo_user_id": 1, "sdg_goals": 1, "_id": 0}):
+        proj_by_ngo.setdefault(p["ngo_user_id"], set()).update(p.get("sdg_goals", []))
+
     out = []
     for n in ngos:
-        # Short tag derived from about (first sentence, max 110 chars)
+        ngo_sdgs = sorted(list(proj_by_ngo.get(n["user_id"], set())), key=lambda s: int(s.split("-")[1]))
+        if sdg and sdg in SDG_BY_ID and sdg not in ngo_sdgs:
+            continue
         about = n.get("about", "") or ""
         tag = about.split(".")[0][:110] + ("…" if len(about) > 110 else "")
         out.append({
@@ -926,6 +934,7 @@ async def public_featured_ngos(limit: int = 20):
             "tag": tag,
             "star_rating": n.get("star_rating", 0),
             "impact_score": n.get("impact_score", 0),
+            "sdg_goals": ngo_sdgs,
         })
     return out
 
