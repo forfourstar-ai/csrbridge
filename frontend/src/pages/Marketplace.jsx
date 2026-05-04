@@ -6,6 +6,7 @@ import { Button } from "../components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Badge } from "../components/ui/badge";
 import NgoBrand from "../components/NgoBrand";
+import StarRating from "../components/StarRating";
 import { Search, MapPin, BadgeCheck, Clock } from "lucide-react";
 
 const CATEGORIES = ["Education", "Healthcare", "Environment", "Livelihood", "Gender Equality", "Sanitation"];
@@ -101,6 +102,11 @@ export default function Marketplace() {
                   <Badge className="bg-[#F9F9F7] text-[#2B4C3B] hover:bg-[#F9F9F7] border border-[#E2E8F0]">{p.category}</Badge>
                   {p.ngo_verification_status === "verified" && (
                     <Badge className="bg-[#E8F3EE] text-[#1F7A54] hover:bg-[#E8F3EE] border border-[#1F7A54]/20"><BadgeCheck className="w-3 h-3 mr-1" />Verified NGO</Badge>
+                  )}
+                  {p.ngo_star_rating > 0 && (
+                    <span className="ml-auto" title={`Impact rating: ${p.ngo_star_rating}/4`}>
+                      <StarRating rating={p.ngo_star_rating} size="sm" />
+                    </span>
                   )}
                 </div>
                 <h3 className="mt-3 font-heading font-semibold text-[#1A231E] text-lg leading-snug line-clamp-2">{p.title}</h3>

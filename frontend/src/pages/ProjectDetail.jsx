@@ -9,6 +9,7 @@ import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "../components/ui/dialog";
 import NgoBrand from "../components/NgoBrand";
+import StarRating from "../components/StarRating";
 import Schedule7Check from "../components/Schedule7Check";
 import ImpactFeed from "../components/ImpactFeed";
 import { toast } from "sonner";
@@ -158,7 +159,18 @@ export default function ProjectDetail() {
           </div>
 
           <div className="mt-10 bg-white border border-[#E2E8F0] rounded-lg p-6">
-            <h3 className="font-heading font-semibold text-[#1A231E]">About the NGO</h3>
+            <div className="flex items-start justify-between gap-3 flex-wrap">
+              <h3 className="font-heading font-semibold text-[#1A231E]">About the NGO</h3>
+              {prof.star_rating > 0 && (
+                <div className="text-right" data-testid="project-ngo-stars">
+                  <div className="text-[10px] uppercase tracking-wider text-[#8FB9A8] font-semibold">AI Impact rating</div>
+                  <div className="mt-0.5 flex items-center gap-1.5">
+                    <StarRating rating={prof.star_rating} size="md" />
+                    <span className="text-xs font-semibold text-[#4A5550]">{(prof.impact_score || 0).toFixed(1)}/4</span>
+                  </div>
+                </div>
+              )}
+            </div>
             <div className="mt-3">
               <NgoBrand name={p.ngo_name} website={prof.website} logoUrl={prof.logo_url} size="lg" testId="project-ngo-brand" />
             </div>
@@ -168,6 +180,11 @@ export default function ProjectDetail() {
                 <div className="mt-4 text-xs uppercase tracking-wider text-[#8FB9A8] font-semibold">Track Record</div>
                 <p className="mt-1 text-sm text-[#4A5550]">{prof.past_work}</p>
               </>
+            )}
+            {prof.impact_score_rationale && (
+              <div className="mt-4 p-3 rounded-md bg-[#F9F9F7] border border-[#E2E8F0] text-xs text-[#4A5550] italic">
+                <span className="font-semibold text-[#1A231E] not-italic">Rating rationale:</span> {prof.impact_score_rationale}
+              </div>
             )}
           </div>
         </div>

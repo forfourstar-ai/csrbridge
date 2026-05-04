@@ -374,6 +374,8 @@ async def list_projects(category: Optional[str] = None, location: Optional[str] 
         p["ngo_verification_status"] = vs
         p["ngo_website"] = prof.get("website", "")
         p["ngo_logo_url"] = prof.get("logo_url", "")
+        p["ngo_star_rating"] = prof.get("star_rating", 0)
+        p["ngo_impact_score"] = prof.get("impact_score", 0)
         out.append(p)
     return out
 
@@ -702,6 +704,86 @@ async def create_notification(user_id: str, title: str, body: str, link: str = "
     doc.pop("_id", None)
     return doc
 
+# ---------- Impact Score (AI-assisted star rating) ----------
+def compute_heuristic_impact_score(profile: dict, updates: list, projects: list) -> dict:
+    """Deterministic base score out of 4. AI can refine."""
+    score = 0.0
+    # Verification: up to 1.0
+    if profile.get("verification_status") == "verified":
+        score += 1.0
+    # Track record density: up to 1.0
+    past = (profile.get("past_work") or "").strip()
+    if past:
+        score += min(1.0, len(past) / 400)
+    # Update activity: up to 1.0 (count + image presence)
+    n_updates = len(updates)
+    n_with_image = sum(1 for u in updates if (u.get("image_url") or "").strip())
+    score += min(0.6, 0.12 * n_updates)
+    score += min(0.4, 0.1 * n_with_image)
+    # Project portfolio: up to 1.0
+    n_proj = len(projects)
+    score += min(1.0, 0.2 * n_proj)
+    score = round(min(4.0, score), 1)
+    stars = max(1, min(4, int(round(score))))
+    return {"impact_score": score, "star_rating": stars}
+
+@api.get("/ngo/{ngo_user_id}/impact-score")
+async def get_ngo_impact_score(ngo_user_id: str):
+    profile = await db.ngo_profiles.find_one({"user_id": ngo_user_id}, {"_id": 0})
+    if not profile:
+        raise HTTPException(status_code=404, detail="NGO not found")
+    return {
+        "ngo_user_id": ngo_user_id,
+        "org_name": profile.get("org_name"),
+        "star_rating": profile.get("star_rating", 0),
+        "impact_score": profile.get("impact_score", 0),
+        "rationale": profile.get("impact_score_rationale", ""),
+    }
+
+@api.post("/ngo/{ngo_user_id}/impact-score/recompute")
+async def recompute_impact_score(ngo_user_id: str, user: dict = Depends(require_role("ca"))):
+    profile = await db.ngo_profiles.find_one({"user_id": ngo_user_id}, {"_id": 0})
+    if not profile:
+        raise HTTPException(status_code=404, detail="NGO not found")
+    projects = await db.projects.find({"ngo_user_id": ngo_user_id}, {"_id": 0}).to_list(200)
+    proj_ids = [p["id"] for p in projects]
+    updates = await db.impact_updates.find({"project_id": {"$in": proj_ids}}, {"_id": 0}).to_list(500)
+    heur = compute_heuristic_impact_score(profile, updates, projects)
+    rationale = "Computed from heuristics."
+    # AI refinement
+    try:
+        summary = (
+            f"NGO: {profile.get('org_name')} | verified={profile.get('verification_status')} | "
+            f"projects={len(projects)} | updates={len(updates)} | updates_with_images={sum(1 for u in updates if u.get('image_url'))} | "
+            f"past_work='{(profile.get('past_work') or '')[:300]}'"
+        )
+        prompt = (
+            f"Score this NGO's credibility and impact transparency on a 1-4 star scale for corporate CSR funders. "
+            f"Context: {summary}. "
+            f"Return ONLY JSON: {{\"star_rating\": 1-4, \"impact_score\": 0.0-4.0, \"rationale\": \"2 short sentences\"}}."
+        )
+        chat = LlmChat(
+            api_key=EMERGENT_LLM_KEY,
+            session_id=f"impact-{ngo_user_id}",
+            system_message="You are a rigorous NGO impact auditor. Respond with valid JSON only.",
+        ).with_model("anthropic", "claude-sonnet-4-5-20250929")
+        resp = await chat.send_message(UserMessage(text=prompt))
+        import json, re
+        m = re.search(r"\{.*\}", resp, re.DOTALL)
+        if m:
+            parsed = json.loads(m.group(0))
+            s = int(parsed.get("star_rating") or heur["star_rating"])
+            sc = float(parsed.get("impact_score") or heur["impact_score"])
+            heur = {"star_rating": max(1, min(4, s)), "impact_score": round(max(0.0, min(4.0, sc)), 1)}
+            rationale = parsed.get("rationale") or rationale
+    except Exception as e:
+        logger.warning(f"AI impact score failed: {e}")
+    await db.ngo_profiles.update_one(
+        {"user_id": ngo_user_id},
+        {"$set": {"star_rating": heur["star_rating"], "impact_score": heur["impact_score"], "impact_score_rationale": rationale, "impact_scored_at": datetime.now(timezone.utc).isoformat()}},
+    )
+    return {"ngo_user_id": ngo_user_id, **heur, "rationale": rationale}
+
 # ---------- Root ----------
 @api.get("/")
 async def root():
@@ -726,6 +808,8 @@ async def public_featured_ngos(limit: int = 20):
             "logo_url": n.get("logo_url", ""),
             "address": n.get("address", ""),
             "tag": tag,
+            "star_rating": n.get("star_rating", 0),
+            "impact_score": n.get("impact_score", 0),
         })
     return out
 
@@ -1152,6 +1236,9 @@ async def seed_demo():
             "verification_status": "pending",
             "verification_notes": "",
             "verified_by": None,
+            "star_rating": 2,
+            "impact_score": 1.8,
+            "impact_score_rationale": "Early-stage NGO with limited impact track record; 12A/80G partially pending; deserves opportunity once verified.",
             "created_at": now,
         }
         await db.ngo_profiles.update_one({"user_id": ngo2_uid}, {"$set": disha_profile}, upsert=True)

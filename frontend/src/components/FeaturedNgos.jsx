@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import api from "../lib/api";
+import StarRating from "./StarRating";
 import { BadgeCheck, ExternalLink } from "lucide-react";
 
 export default function FeaturedNgos() {
@@ -68,6 +69,9 @@ export default function FeaturedNgos() {
                   <div className="font-heading font-semibold text-[#1A231E] text-sm truncate group-hover:text-[#2B4C3B] transition-colors">{n.org_name}</div>
                   <ExternalLink className="w-3 h-3 text-[#8FB9A8] group-hover:text-[#2B4C3B] opacity-70 flex-shrink-0" />
                 </div>
+                {n.star_rating > 0 && (
+                  <div className="mt-0.5"><StarRating rating={n.star_rating} size="sm" /></div>
+                )}
                 {n.address && <div className="text-[11px] text-[#718096] truncate">{n.address}</div>}
                 {n.tag && <div className="text-[11px] text-[#4A5550] mt-1 whitespace-normal line-clamp-2">{n.tag}</div>}
               </div>

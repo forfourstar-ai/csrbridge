@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from "../components/ui/dialog";
 import NgoBrand from "../components/NgoBrand";
+import StarRating from "../components/StarRating";
 import { toast } from "sonner";
 import { BadgeCheck, Clock, XCircle, Plus } from "lucide-react";
 
@@ -84,7 +85,15 @@ export default function NgoDashboard() {
           <div className="mt-2">
             <NgoBrand name={user.organization || user.name} website={profile.website} logoUrl={profile.logo_url} size="lg" testId="ngo-header-brand" />
           </div>
-          <div className="mt-3"><VStatus status={stats.verification_status} /></div>
+          <div className="mt-3 flex items-center gap-3 flex-wrap">
+            <VStatus status={stats.verification_status} />
+            {profile.star_rating > 0 && (
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white border border-[#E2E8F0] rounded-full" data-testid="ngo-header-stars">
+                <StarRating rating={profile.star_rating} size="sm" />
+                <span className="text-[11px] font-semibold text-[#4A5550]">Impact {profile.impact_score || profile.star_rating}.0/4</span>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

@@ -6,6 +6,7 @@ import { Textarea } from "../components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "../components/ui/dialog";
 import NgoBrand from "../components/NgoBrand";
+import StarRating from "../components/StarRating";
 import { toast } from "sonner";
 import { BadgeCheck, Clock, XCircle, FileText } from "lucide-react";
 
@@ -39,6 +40,17 @@ export default function CaDashboard() {
       const { data } = await api.get(`/ca/ngo/${ngo.user_id}/files`);
       setDocs(data);
     } catch { setDocs([]); }
+  };
+
+  const recomputeScore = async () => {
+    if (!selected) return;
+    try {
+      const { data } = await api.post(`/ngo/${selected.user_id}/impact-score/recompute`);
+      toast.success(`Recomputed: ${data.star_rating}★ (${data.impact_score}/4)`);
+      // Update the row in ngos list
+      setNgos((prev) => prev.map((x) => x.user_id === selected.user_id ? { ...x, star_rating: data.star_rating, impact_score: data.impact_score, impact_score_rationale: data.rationale } : x));
+      setSelected((prev) => prev ? { ...prev, star_rating: data.star_rating, impact_score: data.impact_score, impact_score_rationale: data.rationale } : prev);
+    } catch (e) { toast.error("Recompute failed"); }
   };
 
   const doAction = async (action) => {
@@ -98,6 +110,7 @@ export default function CaDashboard() {
                     <tr key={n.user_id} className="border-t border-[#E2E8F0]" data-testid={`ca-ngo-row-${n.user_id}`}>
                       <td className="px-4 py-3">
                         <NgoBrand name={n.org_name} website={n.website} logoUrl={n.logo_url} size="sm" testId={`ca-ngo-brand-${n.user_id}`} />
+                        {n.star_rating > 0 && <div className="mt-1"><StarRating rating={n.star_rating} size="sm" /></div>}
                       </td>
                       <td className="px-4 py-3 text-[#4A5550] font-mono text-xs">{n.registration_number || "—"}</td>
                       <td className="px-4 py-3 text-[#4A5550] text-xs">{n.contact_email}</td>
@@ -154,6 +167,7 @@ export default function CaDashboard() {
             </div>
           )}
           <DialogFooter>
+            <Button variant="outline" onClick={recomputeScore} data-testid="ca-recompute-score-btn" className="mr-auto border-[#E2E8F0] text-[#2B4C3B]">Recompute Impact Score</Button>
             <Button variant="outline" onClick={() => doAction("reject")} className="border-[#DC2626] text-[#DC2626] hover:bg-[#FEE2E2]" data-testid="ca-reject-btn">Reject</Button>
             <Button onClick={() => doAction("approve")} className="bg-[#1F7A54] hover:bg-[#155E40] text-white" data-testid="ca-approve-btn">Approve Verification</Button>
           </DialogFooter>
