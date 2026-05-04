@@ -125,16 +125,22 @@ export default function Onboarding() {
                 type="button"
                 onClick={() => toggle(g.id)}
                 data-testid={`sdg-${g.id}`}
-                className={`relative text-left rounded-md overflow-hidden transition-all border-2 ${isSel ? "ring-2 ring-offset-2 ring-[#2B4C3B] scale-[1.02]" : "border-transparent hover:scale-[1.02]"}`}
+                className={`relative aspect-square rounded-md overflow-hidden transition-all border-2 ${isSel ? "ring-2 ring-offset-2 ring-[#2B4C3B] scale-[1.02]" : "border-transparent hover:scale-[1.02] opacity-90 hover:opacity-100"}`}
                 style={{ backgroundColor: g.color }}
+                title={`SDG ${g.number}: ${g.title}`}
               >
-                <div className="px-3 pt-3 pb-10 min-h-[112px]">
-                  <div className="text-white font-mono font-bold text-lg leading-none">{String(g.number).padStart(2, "0")}</div>
-                  <div className="mt-1.5 text-white text-[11px] font-heading font-semibold leading-tight uppercase tracking-wide">{g.title}</div>
-                </div>
+                {g.icon_url && (
+                  <img
+                    src={g.icon_url}
+                    alt={`SDG ${g.number} ${g.title}`}
+                    loading="lazy"
+                    className="absolute inset-0 w-full h-full object-cover"
+                    onError={(e) => { e.currentTarget.style.display = "none"; }}
+                  />
+                )}
                 {isSel && (
-                  <div className="absolute top-2 right-2 h-5 w-5 rounded-full bg-white flex items-center justify-center">
-                    <Check className="w-3 h-3 text-[#2B4C3B]" strokeWidth={3} />
+                  <div className="absolute top-2 right-2 h-6 w-6 rounded-full bg-white flex items-center justify-center shadow-md">
+                    <Check className="w-3.5 h-3.5 text-[#2B4C3B]" strokeWidth={3} />
                   </div>
                 )}
               </button>

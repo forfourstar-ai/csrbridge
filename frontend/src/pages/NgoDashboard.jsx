@@ -163,7 +163,7 @@ export default function NgoDashboard() {
                   <div className="md:col-span-2"><Label>Image URL (optional)</Label><Input value={newProject.image_url} onChange={(e) => setNewProject({ ...newProject, image_url: e.target.value })} data-testid="np-image-input" /></div>
                   <div className="md:col-span-2">
                     <Label>UN SDG focus <span className="text-[#718096] font-normal text-xs">(pick up to 4 — auto-derived from category if left empty)</span></Label>
-                    <div className="mt-2 flex flex-wrap gap-1.5" data-testid="np-sdg-picker">
+                    <div className="mt-2 grid grid-cols-6 sm:grid-cols-9 gap-1.5" data-testid="np-sdg-picker">
                       {allSdgs.map((g) => {
                         const isSel = newProject.sdg_goals.includes(g.id);
                         return (
@@ -172,11 +172,19 @@ export default function NgoDashboard() {
                             type="button"
                             onClick={() => toggleProjectSdg(g.id)}
                             data-testid={`np-sdg-${g.id}`}
-                            className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded transition-all ${isSel ? "ring-2 ring-offset-1 ring-[#2B4C3B]" : "opacity-60 hover:opacity-100"}`}
-                            style={{ backgroundColor: g.color, color: "white" }}
+                            className={`relative aspect-square rounded overflow-hidden transition-all ${isSel ? "ring-2 ring-offset-1 ring-[#2B4C3B]" : "opacity-70 hover:opacity-100"}`}
+                            style={{ backgroundColor: g.color }}
                             title={`SDG ${g.number}: ${g.title}`}
                           >
-                            <span className="font-mono">{String(g.number).padStart(2, "0")}</span>
+                            {g.icon_url && (
+                              <img
+                                src={g.icon_url}
+                                alt={`SDG ${g.number}`}
+                                loading="lazy"
+                                className="absolute inset-0 w-full h-full object-cover"
+                                onError={(e) => { e.currentTarget.style.display = "none"; }}
+                              />
+                            )}
                           </button>
                         );
                       })}

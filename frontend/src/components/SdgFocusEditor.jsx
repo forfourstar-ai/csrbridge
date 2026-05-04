@@ -66,7 +66,7 @@ export default function SdgFocusEditor() {
             <DialogTitle>Update your SDG focus</DialogTitle>
             <DialogDescription>Pick all goals that drive your {user.role === "ngo" ? "mission" : "CSR strategy"}.</DialogDescription>
           </DialogHeader>
-          <div className="grid grid-cols-3 sm:grid-cols-4 gap-2" data-testid="sdg-edit-grid">
+          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2" data-testid="sdg-edit-grid">
             {list.map((g) => {
               const isSel = selected.has(g.id);
               return (
@@ -75,16 +75,22 @@ export default function SdgFocusEditor() {
                   type="button"
                   onClick={() => toggle(g.id)}
                   data-testid={`sdg-edit-${g.id}`}
-                  className={`relative text-left rounded-md overflow-hidden transition-all ${isSel ? "ring-2 ring-offset-2 ring-[#2B4C3B]" : ""}`}
+                  className={`relative aspect-square rounded-md overflow-hidden transition-all ${isSel ? "ring-2 ring-offset-2 ring-[#2B4C3B]" : "opacity-85 hover:opacity-100"}`}
                   style={{ backgroundColor: g.color }}
+                  title={`SDG ${g.number}: ${g.title}`}
                 >
-                  <div className="px-2.5 pt-2.5 pb-7 min-h-[88px]">
-                    <div className="text-white font-mono font-bold text-base leading-none">{String(g.number).padStart(2, "0")}</div>
-                    <div className="mt-1 text-white text-[10px] font-heading font-semibold leading-tight uppercase tracking-wide">{g.title}</div>
-                  </div>
+                  {g.icon_url && (
+                    <img
+                      src={g.icon_url}
+                      alt={`SDG ${g.number} ${g.title}`}
+                      loading="lazy"
+                      className="absolute inset-0 w-full h-full object-cover"
+                      onError={(e) => { e.currentTarget.style.display = "none"; }}
+                    />
+                  )}
                   {isSel && (
-                    <div className="absolute top-1.5 right-1.5 h-4 w-4 rounded-full bg-white flex items-center justify-center">
-                      <Check className="w-2.5 h-2.5 text-[#2B4C3B]" strokeWidth={3} />
+                    <div className="absolute top-1.5 right-1.5 h-5 w-5 rounded-full bg-white flex items-center justify-center shadow-md">
+                      <Check className="w-3 h-3 text-[#2B4C3B]" strokeWidth={3} />
                     </div>
                   )}
                 </button>

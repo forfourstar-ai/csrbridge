@@ -738,24 +738,27 @@ async def create_notification(user_id: str, title: str, body: str, link: str = "
     return doc
 
 # ---------- UN Sustainable Development Goals ----------
+# Official UN SDG icon (action card square) — sourced from un.org/sustainabledevelopment, Dec 2019 release
+_SDG_ICON_BASE = "https://www.un.org/sustainabledevelopment/wp-content/uploads/2019/12/E_SDG_action_card_square_{n}-1024x1024.jpg"
+
 SDG_GOALS = [
-    {"id": "sdg-1",  "number": 1,  "title": "No Poverty",                                   "color": "#E5243B"},
-    {"id": "sdg-2",  "number": 2,  "title": "Zero Hunger",                                  "color": "#DDA63A"},
-    {"id": "sdg-3",  "number": 3,  "title": "Good Health & Well-being",                     "color": "#4C9F38"},
-    {"id": "sdg-4",  "number": 4,  "title": "Quality Education",                            "color": "#C5192D"},
-    {"id": "sdg-5",  "number": 5,  "title": "Gender Equality",                              "color": "#FF3A21"},
-    {"id": "sdg-6",  "number": 6,  "title": "Clean Water & Sanitation",                     "color": "#26BDE2"},
-    {"id": "sdg-7",  "number": 7,  "title": "Affordable & Clean Energy",                    "color": "#FCC30B"},
-    {"id": "sdg-8",  "number": 8,  "title": "Decent Work & Economic Growth",                "color": "#A21942"},
-    {"id": "sdg-9",  "number": 9,  "title": "Industry, Innovation & Infrastructure",        "color": "#FD6925"},
-    {"id": "sdg-10", "number": 10, "title": "Reduced Inequalities",                         "color": "#DD1367"},
-    {"id": "sdg-11", "number": 11, "title": "Sustainable Cities & Communities",             "color": "#FD9D24"},
-    {"id": "sdg-12", "number": 12, "title": "Responsible Consumption & Production",         "color": "#BF8B2E"},
-    {"id": "sdg-13", "number": 13, "title": "Climate Action",                               "color": "#3F7E44"},
-    {"id": "sdg-14", "number": 14, "title": "Life Below Water",                             "color": "#0A97D9"},
-    {"id": "sdg-15", "number": 15, "title": "Life on Land",                                 "color": "#56C02B"},
-    {"id": "sdg-16", "number": 16, "title": "Peace, Justice & Strong Institutions",         "color": "#00689D"},
-    {"id": "sdg-17", "number": 17, "title": "Partnerships for the Goals",                   "color": "#19486A"},
+    {"id": "sdg-1",  "number": 1,  "title": "No Poverty",                                   "color": "#E5243B", "icon_url": _SDG_ICON_BASE.format(n=1)},
+    {"id": "sdg-2",  "number": 2,  "title": "Zero Hunger",                                  "color": "#DDA63A", "icon_url": _SDG_ICON_BASE.format(n=2)},
+    {"id": "sdg-3",  "number": 3,  "title": "Good Health & Well-being",                     "color": "#4C9F38", "icon_url": _SDG_ICON_BASE.format(n=3)},
+    {"id": "sdg-4",  "number": 4,  "title": "Quality Education",                            "color": "#C5192D", "icon_url": _SDG_ICON_BASE.format(n=4)},
+    {"id": "sdg-5",  "number": 5,  "title": "Gender Equality",                              "color": "#FF3A21", "icon_url": _SDG_ICON_BASE.format(n=5)},
+    {"id": "sdg-6",  "number": 6,  "title": "Clean Water & Sanitation",                     "color": "#26BDE2", "icon_url": _SDG_ICON_BASE.format(n=6)},
+    {"id": "sdg-7",  "number": 7,  "title": "Affordable & Clean Energy",                    "color": "#FCC30B", "icon_url": _SDG_ICON_BASE.format(n=7)},
+    {"id": "sdg-8",  "number": 8,  "title": "Decent Work & Economic Growth",                "color": "#A21942", "icon_url": _SDG_ICON_BASE.format(n=8)},
+    {"id": "sdg-9",  "number": 9,  "title": "Industry, Innovation & Infrastructure",        "color": "#FD6925", "icon_url": _SDG_ICON_BASE.format(n=9)},
+    {"id": "sdg-10", "number": 10, "title": "Reduced Inequalities",                         "color": "#DD1367", "icon_url": _SDG_ICON_BASE.format(n=10)},
+    {"id": "sdg-11", "number": 11, "title": "Sustainable Cities & Communities",             "color": "#FD9D24", "icon_url": _SDG_ICON_BASE.format(n=11)},
+    {"id": "sdg-12", "number": 12, "title": "Responsible Consumption & Production",         "color": "#BF8B2E", "icon_url": _SDG_ICON_BASE.format(n=12)},
+    {"id": "sdg-13", "number": 13, "title": "Climate Action",                               "color": "#3F7E44", "icon_url": _SDG_ICON_BASE.format(n=13)},
+    {"id": "sdg-14", "number": 14, "title": "Life Below Water",                             "color": "#0A97D9", "icon_url": _SDG_ICON_BASE.format(n=14)},
+    {"id": "sdg-15", "number": 15, "title": "Life on Land",                                 "color": "#56C02B", "icon_url": _SDG_ICON_BASE.format(n=15)},
+    {"id": "sdg-16", "number": 16, "title": "Peace, Justice & Strong Institutions",         "color": "#00689D", "icon_url": _SDG_ICON_BASE.format(n=16)},
+    {"id": "sdg-17", "number": 17, "title": "Partnerships for the Goals",                   "color": "#19486A", "icon_url": _SDG_ICON_BASE.format(n=17)},
 ]
 
 SDG_BY_ID = {g["id"]: g for g in SDG_GOALS}
