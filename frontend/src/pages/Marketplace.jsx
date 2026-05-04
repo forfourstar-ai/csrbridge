@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Badge } from "../components/ui/badge";
 import NgoBrand from "../components/NgoBrand";
 import StarRating from "../components/StarRating";
+import { SdgChipRow, loadSdgGoals } from "../components/SdgChip";
 import { Search, MapPin, BadgeCheck, Clock } from "lucide-react";
 
 const CATEGORIES = ["Education", "Healthcare", "Environment", "Livelihood", "Gender Equality", "Sanitation"];
@@ -25,6 +26,10 @@ export default function Marketplace() {
   const [category, setCategory] = useState("all");
   const [location, setLocation] = useState("");
   const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [sdgFilter, setSdgFilter] = useState("all");
+  const [sdgList, setSdgList] = useState([]);
+
+  useEffect(() => { loadSdgGoals().then(setSdgList); }, []);
 
   const load = async () => {
     setLoading(true);
@@ -32,12 +37,13 @@ export default function Marketplace() {
     if (category !== "all") params.category = category;
     if (location) params.location = location;
     if (verifiedOnly) params.verified_only = true;
+    if (sdgFilter !== "all") params.sdg = sdgFilter;
     const { data } = await api.get("/projects", { params });
     setProjects(data);
     setLoading(false);
   };
 
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, [category, verifiedOnly]);
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [category, verifiedOnly, sdgFilter]);
 
   return (
     <div className="max-w-7xl mx-auto px-6 lg:px-8 py-12">
@@ -67,6 +73,20 @@ export default function Marketplace() {
           <SelectContent>
             <SelectItem value="all">All categories</SelectItem>
             {CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <Select value={sdgFilter} onValueChange={setSdgFilter}>
+          <SelectTrigger className="w-[240px]" data-testid="marketplace-sdg-select"><SelectValue placeholder="UN SDG" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All SDGs</SelectItem>
+            {sdgList.map((g) => (
+              <SelectItem key={g.id} value={g.id}>
+                <span className="inline-flex items-center gap-2">
+                  <span className="inline-block w-2 h-2 rounded-sm" style={{ backgroundColor: g.color }} />
+                  <span>SDG {g.number} · {g.title}</span>
+                </span>
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
         <label className="flex items-center gap-2 text-sm text-[#4A5550] cursor-pointer" data-testid="marketplace-verified-only-label">
@@ -110,6 +130,9 @@ export default function Marketplace() {
                   )}
                 </div>
                 <h3 className="mt-3 font-heading font-semibold text-[#1A231E] text-lg leading-snug line-clamp-2">{p.title}</h3>
+                {p.sdg_goals && p.sdg_goals.length > 0 && (
+                  <div className="mt-2"><SdgChipRow goalIds={p.sdg_goals} size="sm" showTitle={false} max={4} /></div>
+                )}
                 <div className="mt-2 flex items-center gap-3 text-xs text-[#718096]">
                   <span className="flex items-center gap-1"><MapPin className="w-3 h-3" />{p.location}</span>
                   <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{p.timeline_months} mo</span>

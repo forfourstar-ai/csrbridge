@@ -10,6 +10,7 @@ import { Label } from "../components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "../components/ui/dialog";
 import NgoBrand from "../components/NgoBrand";
 import StarRating from "../components/StarRating";
+import { SdgChipRow } from "../components/SdgChip";
 import Schedule7Check from "../components/Schedule7Check";
 import ImpactFeed from "../components/ImpactFeed";
 import { toast } from "sonner";
@@ -143,6 +144,10 @@ export default function ProjectDetail() {
             )}
           </div>
           <h1 className="mt-3 text-3xl lg:text-4xl font-heading font-bold text-[#1A231E] tracking-tight">{p.title}</h1>
+
+          {p.sdg_goals && p.sdg_goals.length > 0 && (
+            <div className="mt-4" data-testid="project-detail-sdgs"><SdgChipRow goalIds={p.sdg_goals} size="md" showTitle max={5} /></div>
+          )}
 
           <div className="mt-5 flex flex-wrap items-center gap-6 text-sm text-[#4A5550]">
             <span className="flex items-center gap-1.5"><MapPin className="w-4 h-4 text-[#8FB9A8]" />{p.location}</span>

@@ -99,6 +99,7 @@ class ProjectIn(BaseModel):
     timeline_months: int
     impact_metric: str
     image_url: Optional[str] = ""
+    sdg_goals: List[str] = []
 
 class InterestIn(BaseModel):
     project_id: str
@@ -349,6 +350,11 @@ async def ngo_profile_public(user_id: str):
 async def create_project(body: ProjectIn, user: dict = Depends(require_role("ngo"))):
     pid = str(uuid.uuid4())
     doc = body.model_dump()
+    # Auto-derive SDGs if not supplied
+    if not doc.get("sdg_goals"):
+        doc["sdg_goals"] = derive_sdgs(doc["category"], f"{doc['title']} {doc['description']}")
+    else:
+        doc["sdg_goals"] = [s for s in doc["sdg_goals"] if s in SDG_BY_ID][:4]
     doc.update({
         "id": pid,
         "ngo_user_id": str(user["_id"]),
@@ -360,12 +366,14 @@ async def create_project(body: ProjectIn, user: dict = Depends(require_role("ngo
     return {k: v for k, v in doc.items() if k != "_id"}
 
 @api.get("/projects")
-async def list_projects(category: Optional[str] = None, location: Optional[str] = None, min_budget: Optional[float] = None, max_budget: Optional[float] = None, verified_only: bool = False):
+async def list_projects(category: Optional[str] = None, location: Optional[str] = None, min_budget: Optional[float] = None, max_budget: Optional[float] = None, verified_only: bool = False, sdg: Optional[str] = None):
     q = {"status": "active"}
     if category:
         q["category"] = category
     if location:
         q["location"] = {"$regex": location, "$options": "i"}
+    if sdg and sdg in SDG_BY_ID:
+        q["sdg_goals"] = sdg
     budget_q = {}
     if min_budget is not None:
         budget_q["$gte"] = min_budget
@@ -374,7 +382,7 @@ async def list_projects(category: Optional[str] = None, location: Optional[str] 
     if budget_q:
         q["funding_required"] = budget_q
     projects = await db.projects.find(q, {"_id": 0}).sort("created_at", -1).to_list(200)
-    # enrich with verification status + website + logo
+    # enrich with verification status + website + logo + impact
     ngo_ids = list({p["ngo_user_id"] for p in projects})
     profiles = {p["user_id"]: p for p in await db.ngo_profiles.find({"user_id": {"$in": ngo_ids}}, {"_id": 0}).to_list(500)}
     out = []
@@ -388,6 +396,7 @@ async def list_projects(category: Optional[str] = None, location: Optional[str] 
         p["ngo_logo_url"] = prof.get("logo_url", "")
         p["ngo_star_rating"] = prof.get("star_rating", 0)
         p["ngo_impact_score"] = prof.get("impact_score", 0)
+        p.setdefault("sdg_goals", [])
         out.append(p)
     return out
 
@@ -531,22 +540,36 @@ async def ai_match(body: MatchIn, user: dict = Depends(require_role("company")))
     projects = await db.projects.find({"status": "active"}, {"_id": 0}).to_list(200)
     if not projects:
         return {"recommendations": [], "rationale": "No active projects available yet."}
-    # Filter verified only
     uids = list({p["ngo_user_id"] for p in projects})
     profiles = {p["user_id"]: p for p in await db.ngo_profiles.find({"user_id": {"$in": uids}}, {"_id": 0}).to_list(500)}
     verified_projects = [p for p in projects if profiles.get(p["ngo_user_id"], {}).get("verification_status") == "verified"]
     pool = verified_projects if verified_projects else projects
 
+    # Read company's saved SDGs (set during onboarding) — use if focus_areas not provided
+    company_sdgs = user.get("sdg_goals", []) or []
+    company_sdg_titles = [SDG_BY_ID[s]["title"] for s in company_sdgs if s in SDG_BY_ID]
+
+    # Pre-rank: projects matching the company's SDGs come first
+    def sdg_score(p):
+        if not company_sdgs: return 0
+        return len(set(p.get("sdg_goals", [])) & set(company_sdgs))
+    pool = sorted(pool, key=lambda p: (-sdg_score(p), abs(p["funding_required"] - body.budget / 3)))
+
     brief = "\n".join([
-        f"- id={p['id']} | title={p['title']} | category={p['category']} | location={p['location']} | funding=₹{p['funding_required']} | impact={p.get('impact_metric','')}"
+        f"- id={p['id']} | title={p['title']} | category={p['category']} | sdgs={p.get('sdg_goals', [])} | location={p['location']} | funding=₹{p['funding_required']} | impact={p.get('impact_metric','')}"
         for p in pool[:30]
     ])
+    sdg_clause = ""
+    if company_sdg_titles:
+        sdg_clause = f"The company has explicitly chosen these UN SDG focus areas: {company_sdg_titles}. STRONGLY prefer projects whose 'sdgs' overlap these. "
+
     prompt = (
         f"You are a CSR strategy advisor for Indian companies under the Companies Act 2013. "
-        f"A company with budget ₹{body.budget:,.0f}, industry '{body.industry}', focus areas {body.focus_areas} wants recommended projects.\n\n"
+        f"A company with budget ₹{body.budget:,.0f}, industry '{body.industry}', focus areas {body.focus_areas} wants recommended projects.\n"
+        f"{sdg_clause}\n"
         f"Available projects:\n{brief}\n\n"
-        f"Pick the top 3 projects that best match budget fit, focus area, and impact. "
-        f"Return ONLY a JSON object with keys: 'recommendations' (list of 3 project ids in order) and 'rationale' (2-3 sentence plain-text explanation). "
+        f"Pick the top 3 projects that best match SDG alignment, budget fit, focus area, and impact. "
+        f"Return ONLY a JSON object with keys: 'recommendations' (list of 3 project ids in order) and 'rationale' (2-3 sentence plain-text explanation, mentioning SDG alignment if relevant). "
         f"Example: {{\"recommendations\":[\"id1\",\"id2\",\"id3\"],\"rationale\":\"...\"}}"
     )
     try:
@@ -565,12 +588,10 @@ async def ai_match(body: MatchIn, user: dict = Depends(require_role("company")))
         recs = [by_id[rid] for rid in rec_ids if rid in by_id]
         if not recs:
             recs = pool[:3]
-        return {"recommendations": recs, "rationale": parsed.get("rationale", "")}
+        return {"recommendations": recs, "rationale": parsed.get("rationale", ""), "company_sdgs": company_sdgs}
     except Exception as e:
         logger.error(f"AI match failed: {e}")
-        # fallback: simple rule-based
-        sorted_pool = sorted(pool, key=lambda p: abs(p["funding_required"] - body.budget / 3))
-        return {"recommendations": sorted_pool[:3], "rationale": "Rule-based recommendation by budget fit (AI unavailable)."}
+        return {"recommendations": pool[:3], "rationale": "Rule-based recommendation by SDG fit + budget (AI unavailable).", "company_sdgs": company_sdgs}
 
 # ---------- Files / Document Vault ----------
 ALLOWED_EXT = {"pdf", "png", "jpg", "jpeg", "webp", "doc", "docx", "xlsx", "csv", "txt"}
@@ -736,6 +757,33 @@ SDG_GOALS = [
     {"id": "sdg-16", "number": 16, "title": "Peace, Justice & Strong Institutions",         "color": "#00689D"},
     {"id": "sdg-17", "number": 17, "title": "Partnerships for the Goals",                   "color": "#19486A"},
 ]
+
+SDG_BY_ID = {g["id"]: g for g in SDG_GOALS}
+
+# Auto-derive SDGs from project category + keywords (used when NGO doesn't pick explicitly)
+CATEGORY_SDG_MAP = {
+    "Education": ["sdg-4"],
+    "Healthcare": ["sdg-3"],
+    "Environment": ["sdg-13", "sdg-15"],
+    "Livelihood": ["sdg-8"],
+    "Gender Equality": ["sdg-5"],
+    "Sanitation": ["sdg-6"],
+}
+
+def derive_sdgs(category: str, text: str) -> List[str]:
+    base = list(CATEGORY_SDG_MAP.get(category, []))
+    t = (text or "").lower()
+    if any(k in t for k in ["water", "spring", "pond", "rainwater", "drinking water"]):
+        if "sdg-6" not in base: base.append("sdg-6")
+    if any(k in t for k in ["women", "girl", "gender", "shg", "self-help"]):
+        if "sdg-5" not in base: base.append("sdg-5")
+    if any(k in t for k in ["climate", "solar", "renewable", "reforest", "tree"]):
+        if "sdg-13" not in base: base.append("sdg-13")
+    if any(k in t for k in ["fiscal", "tax", "gst", "policy", "legislator"]):
+        if "sdg-16" not in base: base.append("sdg-16")
+    if any(k in t for k in ["mangrove", "coastal", "ocean", "marine"]):
+        if "sdg-14" not in base: base.append("sdg-14")
+    return base[:4]  # cap at 4 chips
 
 @api.get("/onboarding/sdg-goals")
 async def onboarding_sdg_list():
@@ -1290,10 +1338,15 @@ async def seed_demo():
         for s in tkf_projects:
             if s["title"] in existing_tkf:
                 continue
+            sdgs = derive_sdgs(s["category"], f"{s['title']} {s['description']}")
             await db.projects.insert_one({
                 "id": str(uuid.uuid4()), "ngo_user_id": tkf_uid, "ngo_name": "TIOL Knowledge Foundation",
-                "status": "active", "created_at": now, **s,
+                "status": "active", "created_at": now, "sdg_goals": sdgs, **s,
             })
+        # backfill TKF projects missing sdg_goals
+        async for p in db.projects.find({"ngo_user_id": tkf_uid, "$or": [{"sdg_goals": {"$exists": False}}, {"sdg_goals": []}]}):
+            sdgs = derive_sdgs(p.get("category", ""), f"{p.get('title','')} {p.get('description','')}")
+            await db.projects.update_one({"id": p["id"]}, {"$set": {"sdg_goals": sdgs}})
 
     # Second NGO — pending verification so CA queue & 'Verified-only' filter are demoable
     ngo2_uid = id_map.get("ngo2@demo.in")
@@ -1366,10 +1419,15 @@ async def seed_demo():
         if s["title"] in existing_titles:
             continue
         pid = str(uuid.uuid4())
+        sdgs = derive_sdgs(s["category"], f"{s['title']} {s['description']}")
         await db.projects.insert_one({
             "id": pid, "ngo_user_id": ngo_uid, "ngo_name": "GRAM Association",
-            "status": "active", "created_at": now, **s,
+            "status": "active", "created_at": now, "sdg_goals": sdgs, **s,
         })
+    # Backfill existing GRAM projects missing sdg_goals
+    async for p in db.projects.find({"ngo_user_id": ngo_uid, "$or": [{"sdg_goals": {"$exists": False}}, {"sdg_goals": []}]}):
+        sdgs = derive_sdgs(p.get("category", ""), f"{p.get('title','')} {p.get('description','')}")
+        await db.projects.update_one({"id": p["id"]}, {"$set": {"sdg_goals": sdgs}})
 
     # Write test_credentials.md
     try:

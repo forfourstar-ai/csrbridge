@@ -11,6 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from "../components/ui/dialog";
 import NgoBrand from "../components/NgoBrand";
 import StarRating from "../components/StarRating";
+import SdgFocusEditor from "../components/SdgFocusEditor";
+import { SdgChipRow } from "../components/SdgChip";
 import { toast } from "sonner";
 import { BadgeCheck, Clock, XCircle, Plus } from "lucide-react";
 
@@ -110,6 +112,9 @@ export default function NgoDashboard() {
         ))}
       </div>
 
+      <SdgFocusEditor />
+
+
       <Tabs defaultValue="projects" className="mt-10">
         <TabsList className="bg-white border border-[#E2E8F0]">
           <TabsTrigger value="projects" data-testid="ngo-tab-projects">Projects</TabsTrigger>
@@ -159,6 +164,9 @@ export default function NgoDashboard() {
                 <div key={p.id} className="bg-white border border-[#E2E8F0] rounded-lg p-5 card-hover" data-testid={`ngo-project-${p.id}`}>
                   <Badge className="bg-[#F9F9F7] text-[#2B4C3B] border border-[#E2E8F0]">{p.category}</Badge>
                   <h3 className="mt-3 font-heading font-semibold text-[#1A231E] leading-snug line-clamp-2">{p.title}</h3>
+                  {p.sdg_goals && p.sdg_goals.length > 0 && (
+                    <div className="mt-2"><SdgChipRow goalIds={p.sdg_goals} size="sm" showTitle={false} max={4} /></div>
+                  )}
                   <div className="mt-2 text-xs text-[#718096]">{p.location} · {p.timeline_months} mo</div>
                   <div className="mt-3 text-[#2B4C3B] font-semibold">{formatINR(p.funding_required)}</div>
                 </div>

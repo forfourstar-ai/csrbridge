@@ -10,6 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "../components/ui/dialog";
 import { toast } from "sonner";
 import { Sparkles, TrendingUp, HeartHandshake, Download, ArrowUpRight, Pencil, Calendar, AlertCircle } from "lucide-react";
+import SdgFocusEditor from "../components/SdgFocusEditor";
+import { SdgChipRow } from "../components/SdgChip";
 
 function formatINR(n) {
   if (!n) return "₹0";
@@ -143,6 +145,8 @@ export default function CompanyDashboard() {
           </div>
         ))}
       </div>
+
+      <SdgFocusEditor />
 
       {/* CSR Spend Progress Tracker (Section 135) */}
       <section className="mt-8 bg-white border border-[#E2E8F0] rounded-lg overflow-hidden" data-testid="csr-tracker-panel">
@@ -311,6 +315,9 @@ export default function CompanyDashboard() {
                 <Link key={r.id} to={`/projects/${r.id}`} data-testid={`ai-match-rec-${r.id}`} className="bg-[#F9F9F7] border border-[#E2E8F0] rounded-lg p-4 card-hover">
                   <div className="text-[10px] uppercase tracking-wider text-[#8FB9A8] font-semibold">{r.category}</div>
                   <div className="mt-1 font-heading font-semibold text-[#1A231E] leading-snug line-clamp-2">{r.title}</div>
+                  {r.sdg_goals && r.sdg_goals.length > 0 && (
+                    <div className="mt-2"><SdgChipRow goalIds={r.sdg_goals} size="sm" showTitle={false} max={3} /></div>
+                  )}
                   <div className="mt-2 text-xs text-[#4A5550]">{r.location} · {r.timeline_months} mo</div>
                   <div className="mt-3 text-[#2B4C3B] font-semibold">{formatINR(r.funding_required)}</div>
                 </Link>
