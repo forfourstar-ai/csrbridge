@@ -95,6 +95,7 @@ Build a SaaS **CSR Marketplace Platform (India)** — a trusted web ecosystem co
 ## Testing
 - **Backend: 31/31 pytest passing** (18 core + 13 new iteration-3 tests)
 - **Frontend: 5/6 E2E flows verified** (post-fix for nested `<a>` + impact composer submit validated)
+- **Feb 2026 SDG Personalization Suite verified** (Featured NGOs SDG filter, AI matcher overlap, NGO manual SDG override): backend curl + frontend screenshot smoke test passed
 
 ## Prioritized backlog
 - **P1**: Real Razorpay keys activation + milestone-escrow splits (partial pledges → disburse in tranches)
